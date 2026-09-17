@@ -1,11 +1,12 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   BrainCircuit, Sparkles, ArrowRight, Eye, Layers, Network, 
   AlertTriangle, GitPullRequest, MessageSquare, FileText, CheckCircle2, 
   HelpCircle, Code, LayoutDashboard, Database, Search, Zap, Check, 
-  ChevronRight, UploadCloud, ShieldCheck, Compass, Cpu, Server
+  ChevronRight, UploadCloud, ShieldCheck, Compass, Cpu, Server,
+  Radio, Play, RefreshCw, Terminal, Sliders, Shield, AlertCircle, Activity
 } from 'lucide-react';
 import UploadBox from '../components/UploadBox';
 
@@ -84,162 +85,222 @@ const ParticleVortex = () => {
 
 export default function Home() {
   const demoRef = useRef(null);
-  const [activeTab, setActiveTab] = useState('graph');
+
+  // Interactive Live Pipeline Simulator State
+  const [pipelineMode, setPipelineMode] = useState('nominal'); // 'nominal' | 'gap' | 'impact'
+  const [selectedNode, setSelectedNode] = useState(1);
+
+  // Bento Interactive States
+  const [perspectiveMode, setPerspectiveMode] = useState('business'); // 'business' | 'engineering'
+  const [askQueryIndex, setAskQueryIndex] = useState(0);
   const [openFaq, setOpenFaq] = useState(null);
 
   const scrollToDemo = () => {
     demoRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  // Real core features of the ReqVision AI platform
-  const features = [
+  // Pipeline Data Scenarios
+  const pipelineScenarios = {
+    nominal: {
+      title: "End-to-End Verified Chain",
+      badge: "100% TRACEABLE",
+      badgeColor: "bg-emerald-950/80 text-emerald-300 border-emerald-500/40",
+      description: "A complete feature flow where the business goal connects to system specifications, code capabilities, and automated tests with zero gaps.",
+      nodes: [
+        {
+          id: "PRD",
+          layer: "Business Intent",
+          title: "Asset Circulation Management",
+          code: "BR-001",
+          desc: "Self-service catalog search, loans, and automated renewals with zero manual intervention.",
+          status: "ROOT_DEFINED",
+          statusColor: "text-cyan-400 bg-cyan-950/80 border-cyan-500/40",
+          details: "Establishes customer-facing business requirement for self-service loan workflows."
+        },
+        {
+          id: "SRS",
+          layer: "System Specification",
+          title: "OAuth 2.0 & Token Quota API",
+          code: "REQ-101",
+          desc: "Verify active loan quotas and authenticate requests via JWT tokens before checkout.",
+          status: "SPECIFIED",
+          statusColor: "text-sky-400 bg-sky-950/80 border-sky-500/40",
+          details: "Defines the exact technical specification, token expiration, and permission boundaries."
+        },
+        {
+          id: "CODE",
+          layer: "Software Capability",
+          title: "Checkout Validation Service",
+          code: "CAP-201",
+          desc: "Backend service worker validating user membership tiers, active loans, and fine balance.",
+          status: "IMPLEMENTED",
+          statusColor: "text-indigo-400 bg-indigo-950/80 border-indigo-500/40",
+          details: "Implements the core business logic and database transaction validation."
+        },
+        {
+          id: "TEST",
+          layer: "Automated Verification",
+          title: "Checkout & Expiry Regression Suite",
+          code: "TC-401",
+          desc: "Automated CI/CD suite asserting loan rejection on overdue fines and valid token handling.",
+          status: "VERIFIED",
+          statusColor: "text-emerald-400 bg-emerald-950/80 border-emerald-500/40",
+          details: "Automated test passes in CI/CD, providing mathematical proof of verification."
+        }
+      ]
+    },
+    gap: {
+      title: "Silent Test Gap Intercepted",
+      badge: "QA RADAR ACTIVE",
+      badgeColor: "bg-rose-950/80 text-rose-300 border-rose-500/40",
+      description: "The Risk Radar surfaces a user story that exists in code capabilities but has ZERO mapped automated tests in the test suite.",
+      nodes: [
+        {
+          id: "PRD",
+          layer: "Business Intent",
+          title: "Regulatory Configuration Log",
+          code: "BR-003",
+          desc: "Audit trail recording all administrative configuration updates for compliance reporting.",
+          status: "ROOT_DEFINED",
+          statusColor: "text-cyan-400 bg-cyan-950/80 border-cyan-500/40",
+          details: "Mandates an immutable audit trail for administrative changes."
+        },
+        {
+          id: "SRS",
+          layer: "System Specification",
+          title: "Snapshot Search & Diff API",
+          code: "REQ-013",
+          desc: "API endpoints to query historical snapshot diffs and verify cryptographic hashes.",
+          status: "SPECIFIED",
+          statusColor: "text-sky-400 bg-sky-950/80 border-sky-500/40",
+          details: "Specifies search parameters, date range filtering, and diff formats."
+        },
+        {
+          id: "CODE",
+          layer: "Software Capability",
+          title: "Snapshot Indexing Worker",
+          code: "CAP-213",
+          desc: "Background service recording differential state transitions on infrastructure deploys.",
+          status: "IMPLEMENTED",
+          statusColor: "text-indigo-400 bg-indigo-950/80 border-indigo-500/40",
+          details: "Code exists in repository and actively records snapshot diffs."
+        },
+        {
+          id: "TEST",
+          layer: "Automated Verification",
+          title: "No Verification Found",
+          code: "TEST-GAP",
+          desc: "Zero automated test procedures or unit assertions exist verifying snapshot search integrity.",
+          status: "UNTESTED GAP",
+          statusColor: "text-rose-400 bg-rose-950/80 border-rose-500/40",
+          details: "CRITICAL: ReqVision flags this gap so QA can write tests before release."
+        }
+      ]
+    },
+    impact: {
+      title: "Change Request Blast Radius",
+      badge: "BLAST RADIUS ISOLATED",
+      badgeColor: "bg-purple-950/80 text-purple-300 border-purple-500/40",
+      description: "When a Change Request is submitted, ReqVision isolates the direct modifications and downstream components needing re-verification.",
+      nodes: [
+        {
+          id: "CR",
+          layer: "Change Proposal",
+          title: "Scale Cluster Concurrency",
+          code: "CR-502",
+          desc: "Increase maximum concurrent transactions under peak load from 500 to 2,000 req/sec.",
+          status: "CHANGE_REQUEST",
+          statusColor: "text-amber-400 bg-amber-950/80 border-amber-500/40",
+          details: "Proposed modification altering existing system scale and capacity parameters."
+        },
+        {
+          id: "SRS",
+          layer: "Direct Modification",
+          title: "Throughput & Pool Config",
+          code: "REQ-004",
+          desc: "Direct modification: connection pool sizes and socket timeouts must be adjusted.",
+          status: "AFFECTS_SPEC",
+          statusColor: "text-purple-400 bg-purple-950/80 border-purple-500/40",
+          details: "Direct impact on concurrency thresholds and database pool sizing."
+        },
+        {
+          id: "CODE",
+          layer: "Derived Propagation",
+          title: "Distributed Lock Manager",
+          code: "CAP-202",
+          desc: "Derived impact: lock acquisition timeouts must be reduced to prevent thread exhaustion.",
+          status: "PROPAGATED",
+          statusColor: "text-indigo-400 bg-indigo-950/80 border-indigo-500/40",
+          details: "Downstream subsystem requiring configuration update."
+        },
+        {
+          id: "TEST",
+          layer: "Re-Verification Target",
+          title: "High-Concurrency Stress Test",
+          code: "TC-402",
+          desc: "Target test to re-run: stress load suite to validate stability at 2,000 req/sec.",
+          status: "TARGET_TEST",
+          statusColor: "text-emerald-400 bg-emerald-950/80 border-emerald-500/40",
+          details: "Confines testing effort to the exact suite needed. Other suites unaffected."
+        }
+      ]
+    }
+  };
+
+  const activePipeline = pipelineScenarios[pipelineMode];
+  const activeNode = activePipeline.nodes[selectedNode] || activePipeline.nodes[0];
+
+  // Natural Language Queries for Ask ReqVision
+  const askQueries = [
     {
-      id: 'graph',
-      title: 'Interactive Knowledge Graph',
-      tag: 'VISUAL EXPLORER',
-      icon: Network,
-      color: 'from-cyan-500 to-blue-600',
-      textColor: 'text-cyan-400',
-      borderColor: 'border-cyan-500/40',
-      glowColor: 'bg-cyan-500/10',
-      headline: 'See How Every Requirement Connects End-to-End',
-      description: 'Move beyond static spreadsheets. ReqVision transforms your disconnected documents into a dynamic, multi-tier graph where business goals, software specifications, capabilities, user stories, and test cases link together clearly.',
-      highlights: [
-        'Explore multi-tier relationships with interactive drag and zoom',
-        'Filter by document layer or relationship status with one click',
-        'Inspect the exact text and evidence connecting any two nodes'
-      ],
-      previewBadge: 'Living Topology'
+      q: "Where are our unverified test gaps?",
+      icon: AlertCircle,
+      tag: "RADAR",
+      a: "The Silent Gap Radar identified 1 unverified user story: 'Snapshot Search & Diff'. The capability exists in code, but no automated test cases verify this behavior in your test suites.",
+      target: "REQ-013 ➔ CAP-213 ➔ MISSING_TEST",
+      action: "Recommended: Add automated test assertions before merging to staging."
     },
     {
-      id: 'radar',
-      title: 'Silent Gap Radar',
-      tag: 'TEST INTELLIGENCE',
-      icon: AlertTriangle,
-      color: 'from-amber-500 to-rose-600',
-      textColor: 'text-amber-400',
-      borderColor: 'border-amber-500/40',
-      glowColor: 'bg-amber-500/10',
-      headline: 'Spot Untested Requirements Before You Ship',
-      description: 'Never let a critical requirement slip into production without verification. The Risk Radar automatically surfaces user stories and capabilities that have no mapped test cases, alerting you to blind spots early in the development cycle.',
-      highlights: [
-        'Instantly flags unverified stories and missing test procedures',
-        'Distinguishes verified implementations from untested code',
-        'Prioritizes risk areas so QA teams know exactly what to test first'
-      ],
-      previewBadge: 'Gap Prevention'
-    },
-    {
-      id: 'impact',
-      title: 'Change Impact Analysis',
-      tag: 'BLAST RADIUS',
+      q: "What is the impact of Change Request CR-502?",
       icon: GitPullRequest,
-      color: 'from-purple-500 to-indigo-600',
-      textColor: 'text-purple-400',
-      borderColor: 'border-purple-500/40',
-      glowColor: 'bg-purple-500/10',
-      headline: 'Know Exactly What Breaks When Specifications Change',
-      description: 'When a new Change Request is proposed, ReqVision analyzes direct modifications and traces their downstream impact through requirements, capabilities, and tests, showing you the full blast radius before making a single code commit.',
-      highlights: [
-        'Maps direct impacts and downstream cascading dependencies',
-        'Shows which automated tests need to be updated or re-run',
-        'Eliminates unexpected regressions caused by specification shifts'
-      ],
-      previewBadge: 'Blast Radius'
+      tag: "BLAST RADIUS",
+      a: "CR-502 directly modifies Concurrency Parameters (REQ-004). The blast radius propagates downstream to the Distributed Lock Manager (CAP-202) and requires re-running Stress Test (TC-402). All other modules are isolated.",
+      target: "CR-502 ➔ REQ-004 ➔ CAP-202 ➔ TC-402",
+      action: "Blast radius status: Confined. Safe to proceed with targeted testing."
     },
     {
-      id: 'ask',
-      title: 'Ask ReqVision',
-      tag: 'NATURAL LANGUAGE',
-      icon: MessageSquare,
-      color: 'from-sky-500 to-teal-600',
-      textColor: 'text-sky-400',
-      borderColor: 'border-sky-500/40',
-      glowColor: 'bg-sky-500/10',
-      headline: 'Query Your Entire Architecture in Plain English',
-      description: 'Ask questions about your software architecture directly. Ask ReqVision synthesizes answers backed by canonical document evidence, showing you the exact relationship hops and reasoning behind every answer without hallucination.',
-      highlights: [
-        'Ask about requirement coverage, test gaps, and change impacts',
-        'Step-by-step evidence hops showing why connections exist',
-        'Direct deep links to inspect the underlying source artifacts'
-      ],
-      previewBadge: 'Smart Assistant'
-    },
-    {
-      id: 'matrix',
-      title: 'Traceability Matrix & Dossier',
-      tag: 'COMPLIANCE & AUDIT',
-      icon: FileText,
-      color: 'from-emerald-500 to-cyan-600',
-      textColor: 'text-emerald-400',
-      borderColor: 'border-emerald-500/40',
-      glowColor: 'bg-emerald-500/10',
-      headline: 'Full Traceability Matrix and Instant Audit Reports',
-      description: 'Review full-spectrum traceability in an interactive grid view. Filter by matched, partial, or unmapped links, compare confidence scores, and export complete audit-ready reports whenever you need them.',
-      highlights: [
-        'Unified grid view across all requirements, stories, and tests',
-        'Quick filters for matched, partial, and unmapped artifacts',
-        'Export comprehensive audit dossiers with a single click'
-      ],
-      previewBadge: 'Audit Ready'
+      q: "How are authentication requirements verified?",
+      icon: ShieldCheck,
+      tag: "TRACEABILITY",
+      a: "Token Authentication (REQ-101) is implemented by the Checkout Validation Service (CAP-201) and fully verified by the Token Expiry Regression Suite (TC-401) with end-to-end assertions.",
+      target: "BR-001 ➔ REQ-101 ➔ CAP-201 ➔ TC-401",
+      action: "Verification status: 100% Verified. Zero regression risk."
     }
   ];
 
-  const activeFeature = features.find(f => f.id === activeTab) || features[0];
+  const currentAsk = askQueries[askQueryIndex];
 
-  // How It Works Steps
-  const workflowSteps = [
-    {
-      step: '01',
-      title: 'Upload Your Documents',
-      desc: 'Drop in your Business Requirements, System Specifications, User Stories, Test Plans, or Change Requests. ReqVision supports Word (.docx), PDF, and text formats.',
-      icon: UploadCloud,
-      color: 'text-cyan-400',
-      border: 'border-cyan-500/30'
-    },
-    {
-      step: '02',
-      title: 'Autonomous AI Mapping',
-      desc: 'The intelligent matching engine reads and extracts artifacts across all documents, discovering semantic intent and cross-document relationships automatically.',
-      icon: BrainCircuit,
-      color: 'text-indigo-400',
-      border: 'border-indigo-500/30'
-    },
-    {
-      step: '03',
-      title: 'Explore, Verify & Export',
-      desc: 'Navigate the interactive graph, inspect untested gaps on the risk radar, simulate change impacts, and export comprehensive audit documentation with ease.',
-      icon: Sparkles,
-      color: 'text-emerald-400',
-      border: 'border-emerald-500/30'
-    }
-  ];
-
-  // Clear, real FAQs
+  // FAQs
   const faqs = [
     {
-      q: 'What types of documents can I analyze with ReqVision AI?',
-      a: 'You can upload standard Microsoft Word documents (.docx), PDFs, Markdown, and text files. ReqVision AI automatically classifies Business Requirements (BRD), System Specifications (SRS), Functional Requirements (FRD), Agile User Stories, Automated Test Specifications, and Change Requests.'
+      q: "What types of documents can ReqVision AI analyze?",
+      a: "ReqVision AI ingests standard Microsoft Word (.docx), PDF, Markdown, and plain text files. It automatically reads and classifies Business Requirements (BRD), System Specifications (SRS), Functional Requirements (FRD), Agile User Stories, Automated Test Specifications, and Change Requests."
     },
     {
-      q: 'How does ReqVision find connections between different documents?',
-      a: 'ReqVision uses a hybrid intelligence engine that blends dense semantic AI with exact lexical matching. It understands natural language variations (like different phrasing for the same feature) while ensuring that technical terms and constraints align precisely.'
+      q: "How does the AI find connections between different documents?",
+      a: "ReqVision uses a hybrid intelligence engine combining deep semantic understanding with exact lexical matching. It understands different phrasings for the same feature while strictly verifying technical constraints and names so you never get false connections."
     },
     {
-      q: 'What is the Silent Gap Radar and how does it help QA teams?',
-      a: 'The Silent Gap Radar scans your requirements and user stories to find any items that lack corresponding test cases. This alerts your QA and engineering leads before a feature goes to production, so you can write the missing tests ahead of time.'
+      q: "What is the Silent Gap Radar?",
+      a: "The Silent Gap Radar scans your specifications and user stories to pinpoint any requirement that has no corresponding test procedures. This alerts your QA and engineering leads early, ensuring no feature ships to customers untested."
     },
     {
-      q: 'How does Change Impact Analysis work?',
-      a: 'When you upload a Change Request, ReqVision identifies which specifications are directly modified and traces how that change ripples into downstream capabilities, user workflows, and automated tests. This gives you a clear picture of the blast radius before code changes begin.'
+      q: "How does Change Impact Analysis work?",
+      a: "When a Change Request is uploaded, ReqVision maps out which specifications are directly modified and traces how that change ripples into downstream capabilities and automated tests. This reveals the exact blast radius before code is written."
     },
     {
-      q: 'Does ReqVision invent or hallucinate relationships?',
-      a: 'No. When evidence between two artifacts is insufficient or conflicting, ReqVision deliberately marks them as unmapped or partial. It only creates confirmed relationships when there is strong, verifiable semantic and structural evidence.'
-    },
-    {
-      q: 'Can I export the traceability results for audits?',
-      a: 'Yes. You can review the full traceability matrix inside the dashboard and export comprehensive, beautifully formatted audit dossiers containing all relationships, coverage indicators, and gap analyses.'
+      q: "Can I export the traceability results for compliance and audits?",
+      a: "Yes. You can inspect the entire traceability matrix in the interactive dashboard and export a clean, comprehensive audit dossier ready for engineering reviews, compliance audits, or executive sign-offs."
     }
   ];
 
@@ -247,7 +308,7 @@ export default function Home() {
     <div className="relative min-h-screen bg-transparent overflow-hidden font-sans text-slate-100 selection:bg-cyan-500/30 selection:text-white">
       <ParticleVortex />
 
-      {/* ── TOP NAVIGATION ─────────────────────────────────────────────────── */}
+      {/* ── TOP GLASS NAVIGATION ────────────────────────────────────────────── */}
       <header className="sticky top-0 z-50 w-full backdrop-blur-2xl bg-[#05050A]/85 border-b border-white/[0.08] transition-all">
         <div className="max-w-7xl mx-auto px-6 h-20 flex justify-between items-center">
           
@@ -261,25 +322,25 @@ export default function Home() {
             <div className="flex flex-col">
               <div className="flex items-center gap-2">
                 <span className="text-xl font-black text-white tracking-tight">ReqVision<span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-300">AI</span></span>
-                <span className="px-2 py-0.5 rounded-full bg-cyan-950/90 border border-cyan-500/40 text-[10px] font-mono font-bold text-cyan-300">AI Platform</span>
+                <span className="px-2 py-0.5 rounded-full bg-cyan-950/90 border border-cyan-500/40 text-[10px] font-mono font-bold text-cyan-300">v2.4</span>
               </div>
-              <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider">Software Traceability Intelligence</span>
+              <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider">Software Architecture Intelligence</span>
             </div>
           </div>
 
-          {/* Nav Links */}
+          {/* Navigation Links */}
           <div className="hidden md:flex items-center gap-8 text-xs font-mono font-bold text-slate-300">
-            <a href="#features" className="hover:text-cyan-400 transition-colors flex items-center gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-cyan-400" /> Features
+            <a href="#pipeline" className="hover:text-cyan-400 transition-colors flex items-center gap-1.5">
+              <Activity className="w-3.5 h-3.5 text-cyan-400" /> Live Pipeline
+            </a>
+            <a href="#capabilities" className="hover:text-cyan-400 transition-colors flex items-center gap-1.5">
+              <Zap className="w-3.5 h-3.5 text-sky-400" /> Core Modules
             </a>
             <a href="#how-it-works" className="hover:text-cyan-400 transition-colors flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-sky-400" /> How It Works
-            </a>
-            <a href="#workbench" className="hover:text-cyan-400 transition-colors flex items-center gap-1.5">
-              <UploadCloud className="w-3.5 h-3.5 text-indigo-400" /> Ingestion
+              <Compass className="w-3.5 h-3.5 text-indigo-400" /> How It Works
             </a>
             <Link to="/dashboard" className="hover:text-cyan-400 transition-colors flex items-center gap-1.5">
-              <LayoutDashboard className="w-3.5 h-3.5 text-emerald-400" /> Live Matrix
+              <LayoutDashboard className="w-3.5 h-3.5 text-emerald-400" /> Dashboard
             </Link>
           </div>
 
@@ -300,7 +361,7 @@ export default function Home() {
               className="px-5 py-2.5 bg-gradient-to-r from-cyan-500 via-sky-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white rounded-xl text-xs font-mono font-bold shadow-[0_0_30px_rgba(6,182,212,0.4)] hover:shadow-[0_0_40px_rgba(6,182,212,0.6)] transition-all cursor-pointer flex items-center gap-2"
             >
               <Sparkles className="w-3.5 h-3.5 text-cyan-200" />
-              <span>Get Started</span>
+              <span>Launch Ingestion</span>
             </button>
           </div>
 
@@ -309,49 +370,51 @@ export default function Home() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
-        {/* ── HERO SECTION ──────────────────────────────────────────────────── */}
-        <section className="pt-20 pb-16 lg:pt-28 lg:pb-24 flex flex-col justify-center items-center text-center max-w-5xl mx-auto relative">
+        {/* ── HERO SECTION: DRAMATIC & MAGNETIC ──────────────────────────────── */}
+        <section className="pt-20 pb-14 lg:pt-28 lg:pb-20 flex flex-col justify-center items-center text-center max-w-5xl mx-auto relative">
           
-          {/* Ambient Glow */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] h-[350px] bg-cyan-500/10 blur-[130px] rounded-full pointer-events-none -z-10" />
+          {/* Luminous Ambient Glow */}
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[350px] bg-gradient-to-r from-cyan-500/15 to-indigo-500/15 blur-[140px] rounded-full pointer-events-none -z-10" />
 
-          {/* Eyebrow Badge */}
+          {/* Eyebrow Beacon Badge */}
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-slate-950/90 border border-cyan-500/40 text-cyan-300 text-xs font-mono font-bold tracking-wider uppercase mb-8 shadow-[0_0_25px_rgba(6,182,212,0.25)] backdrop-blur-2xl"
+            className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-slate-950/90 border border-cyan-500/40 text-cyan-300 text-xs font-mono font-bold tracking-wider uppercase mb-8 shadow-[0_0_30px_rgba(6,182,212,0.25)] backdrop-blur-2xl"
           >
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
             </span>
-            <span>NEXT-GENERATION SOFTWARE TRACEABILITY</span>
+            <span>INTELLIGENT SOFTWARE TRACEABILITY</span>
+            <span className="text-slate-700 hidden sm:inline">•</span>
+            <span className="text-slate-400 hidden sm:inline">ZERO ARCHITECTURAL DRIFT</span>
           </motion.div>
           
-          {/* Headline */}
+          {/* Magnetic Headline */}
           <motion.h1 
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.05 }}
-            className="text-5xl sm:text-7xl lg:text-[84px] font-black tracking-[-0.04em] text-white leading-[1.04]"
+            className="text-5xl sm:text-7xl lg:text-[86px] font-black tracking-[-0.04em] text-white leading-[1.03]"
           >
-            Turn Software Specs Into a <br />
+            Software Architecture, <br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-sky-200 to-indigo-300 drop-shadow-[0_0_50px_rgba(6,182,212,0.4)]">
-              Living Knowledge Graph.
+              Made Visible.
             </span>
           </motion.h1>
           
-          {/* Subtitle */}
+          {/* Punchy Subheadline */}
           <motion.p 
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
             className="mt-7 text-base sm:text-lg md:text-xl text-slate-300 leading-relaxed max-w-3xl mx-auto font-normal font-sans"
           >
-            Upload your requirements, user stories, test specifications, and change requests. ReqVision AI automatically discovers cross-document links, pinpoints untested blind spots, and visualizes change impacts in an interactive graph.
+            ReqVision AI transforms scattered specifications, user stories, and test suites into a living, interactive knowledge graph. Automatically discover cross-document relationships, uncover silent test gaps, and model change impacts in real time.
           </motion.p>
 
-          {/* Hero CTAs */}
+          {/* Action CTAs */}
           <motion.div 
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -362,7 +425,7 @@ export default function Home() {
               onClick={scrollToDemo} 
               className="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-cyan-500 via-sky-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white rounded-2xl font-mono text-sm font-bold shadow-[0_0_35px_rgba(6,182,212,0.45)] hover:shadow-[0_0_50px_rgba(6,182,212,0.65)] transition-all flex items-center justify-center gap-2.5 cursor-pointer group"
             >
-              <span>Upload Your Documents</span>
+              <span>Launch Ingestion Workbench</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </button>
             <Link 
@@ -374,245 +437,399 @@ export default function Home() {
             </Link>
           </motion.div>
 
-          {/* Core Feature Badges */}
-          <motion.div 
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="mt-12 flex flex-wrap justify-center items-center gap-3 sm:gap-4 text-xs font-mono text-slate-300"
-          >
-            {[
-              { label: 'Multi-Document Ingestion', icon: UploadCloud },
-              { label: 'AI Relationship Mapping', icon: BrainCircuit },
-              { label: 'Interactive 3D Graph', icon: Network },
-              { label: 'Silent Test Gap Radar', icon: AlertTriangle },
-              { label: 'Change Blast Radius', icon: GitPullRequest },
-              { label: 'One-Click Audit Dossier', icon: FileText }
-            ].map((item, idx) => (
-              <div 
-                key={idx} 
-                className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-950/70 border border-white/[0.08] backdrop-blur-md shadow-sm hover:border-cyan-500/40 transition-colors"
-              >
-                <item.icon className="w-3.5 h-3.5 text-cyan-400" />
-                <span>{item.label}</span>
-              </div>
-            ))}
-          </motion.div>
-
         </section>
 
-        {/* ── INTERACTIVE FEATURE SPOTLIGHT ─────────────────────────────────── */}
-        <section id="features" className="py-16 scroll-mt-24">
+        {/* ── HERO CENTERPIECE: INTERACTIVE LIVE TRACEABILITY PIPELINE ───────── */}
+        <section id="pipeline" className="py-12 scroll-mt-24">
           
-          <div className="text-center mb-12 space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950/80 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-bold uppercase tracking-widest">
+          <div className="rounded-3xl border border-white/[0.12] bg-[#080C1E]/95 backdrop-blur-3xl shadow-[0_30px_100px_rgba(0,0,0,0.85)] overflow-hidden">
+            
+            {/* Top Control Bar */}
+            <div className="p-6 bg-slate-950/90 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 text-xs font-mono font-bold text-cyan-400">
+                  <Activity className="w-4 h-4 animate-spin text-cyan-400" />
+                  <span>LIVE TRACEABILITY PIPELINE SIMULATOR</span>
+                </div>
+                <h3 className="text-xl font-black text-white">
+                  Watch Requirements Flow Through The Verification Chain
+                </h3>
+              </div>
+
+              {/* Scenario Toggles */}
+              <div className="flex flex-wrap items-center p-1 rounded-2xl bg-slate-900 border border-slate-800 gap-1">
+                {[
+                  { id: 'nominal', label: '1. Verified Flow', icon: CheckCircle2 },
+                  { id: 'gap', label: '2. Silent Gap Caught', icon: AlertTriangle },
+                  { id: 'impact', label: '3. Change Impact', icon: GitPullRequest }
+                ].map((sc) => {
+                  const Icon = sc.icon;
+                  return (
+                    <button
+                      key={sc.id}
+                      onClick={() => {
+                        setPipelineMode(sc.id);
+                        setSelectedNode(1);
+                      }}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-2 ${
+                        pipelineMode === sc.id
+                          ? 'bg-gradient-to-r from-cyan-600 to-indigo-600 text-white shadow-lg'
+                          : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{sc.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Pipeline Narrative Banner */}
+            <div className="px-6 py-3 bg-[#060914] border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-4 text-xs font-mono">
+              <div className="flex items-center gap-3">
+                <span className="text-slate-400">Current Flow:</span>
+                <span className="text-white font-bold">{activePipeline.title}</span>
+                <span className="text-slate-700 hidden sm:inline">•</span>
+                <span className="text-slate-300 hidden sm:inline font-sans">{activePipeline.description}</span>
+              </div>
+              <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${activePipeline.badgeColor}`}>
+                {activePipeline.badge}
+              </span>
+            </div>
+
+            {/* Visual 4-Node Pipeline Flowchart with Glowing Connectors */}
+            <div className="p-6 sm:p-8 space-y-6">
+              
+              <div className="text-[11px] font-mono text-slate-400 uppercase font-bold tracking-wider flex items-center justify-between">
+                <span>Click any node in the chain to inspect connection details:</span>
+                <span className="text-cyan-400">Node {selectedNode + 1} of 4 Selected</span>
+              </div>
+
+              {/* 4 Interactive Nodes Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 relative">
+                {activePipeline.nodes.map((node, idx) => {
+                  const isSelected = selectedNode === idx;
+                  const isGapAlert = node.code === 'TEST-GAP';
+                  return (
+                    <div key={node.id} className="relative">
+                      <button
+                        onClick={() => setSelectedNode(idx)}
+                        className={`w-full p-5 rounded-2xl border text-left transition-all cursor-pointer relative overflow-hidden h-full flex flex-col justify-between space-y-3 ${
+                          isSelected
+                            ? isGapAlert
+                              ? 'bg-rose-950/80 border-rose-400 shadow-[0_0_25px_rgba(244,63,94,0.4)]'
+                              : 'bg-cyan-950/80 border-cyan-400 shadow-[0_0_25px_rgba(6,182,212,0.4)]'
+                            : 'bg-slate-950/60 border-slate-800/80 hover:border-slate-700 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <span className="text-[10px] font-mono uppercase font-bold text-slate-500">
+                            LAYER 0{idx + 1}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${node.statusColor}`}>
+                            {node.status}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className="text-xs font-mono font-bold text-white flex items-center gap-1.5">
+                            <span>{node.code}</span>
+                            <span className="text-slate-600">/</span>
+                            <span className="text-slate-300 font-sans font-bold">{node.layer}</span>
+                          </div>
+                          <div className="text-sm font-bold text-white leading-snug">
+                            {node.title}
+                          </div>
+                        </div>
+
+                        <p className="text-xs text-slate-300 font-sans leading-relaxed line-clamp-2">
+                          {node.desc}
+                        </p>
+                      </button>
+
+                      {/* Arrow Connector between nodes (desktop only) */}
+                      {idx < 3 && (
+                        <div className="hidden sm:flex absolute -right-3 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-slate-900 border border-slate-700 items-center justify-center text-cyan-400 text-xs shadow-md">
+                          ➔
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Selected Node Deep-Dive Inspector Card */}
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={`${pipelineMode}-${activeNode.code}`}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  className="p-6 sm:p-8 rounded-3xl bg-[#060914] border border-cyan-500/30 space-y-4 shadow-2xl relative overflow-hidden"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-mono uppercase font-bold text-cyan-400 px-2 py-0.5 rounded bg-cyan-950 border border-cyan-800">
+                          {activeNode.layer}
+                        </span>
+                        <span className="text-slate-600">•</span>
+                        <span className="text-xs font-mono text-slate-400">{activeNode.code}</span>
+                      </div>
+                      <h4 className="text-xl font-black text-white">{activeNode.title}</h4>
+                    </div>
+
+                    <span className={`px-3 py-1 rounded-full text-xs font-mono font-bold border ${activeNode.statusColor}`}>
+                      {activeNode.status}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-sans">
+                    <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
+                      <div className="text-[10px] font-mono uppercase text-slate-400 font-bold">Requirement Specification:</div>
+                      <p className="text-slate-200 leading-relaxed">
+                        "{activeNode.desc}"
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
+                      <div className="text-[10px] font-mono uppercase text-slate-400 font-bold">AI Traceability Context:</div>
+                      <p className="text-slate-300 leading-relaxed">
+                        {activeNode.details}
+                      </p>
+                    </div>
+                  </div>
+
+                </motion.div>
+              </AnimatePresence>
+
+            </div>
+          </div>
+        </section>
+
+        {/* ── BENTO GRID: 4 ADVANCED PRODUCT MODULES ───────────────────────── */}
+        <section id="capabilities" className="py-16 scroll-mt-24">
+          
+          <div className="text-center mb-14 space-y-3">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-cyan-950/80 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-bold uppercase tracking-widest">
               <Zap className="w-3.5 h-3.5 text-cyan-400" /> PLATFORM CAPABILITIES
             </div>
             <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight">
-              Everything You Need for Software Traceability
+              Built for Modern Software Engineering
             </h2>
             <p className="text-slate-400 text-base max-w-2xl mx-auto">
-              Click through the modules below to see how ReqVision AI brings clarity to complex software specifications.
+              Explore the four core intelligence engines that power continuous software traceability.
             </p>
           </div>
 
-          {/* Interactive Feature Tabs */}
-          <div className="rounded-3xl border border-white/[0.1] bg-[#090D1E]/95 backdrop-blur-2xl shadow-2xl p-6 sm:p-8 space-y-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             
-            {/* Tab Pill Buttons */}
-            <div className="flex flex-wrap items-center justify-center gap-2 border-b border-slate-800 pb-6">
-              {features.map((feat) => {
-                const isActive = feat.id === activeTab;
-                const IconComponent = feat.icon;
-                return (
-                  <button
-                    key={feat.id}
-                    onClick={() => setActiveTab(feat.id)}
-                    className={`px-4 py-2.5 rounded-xl font-mono text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                      isActive 
-                        ? 'bg-gradient-to-r from-cyan-500 via-sky-500 to-indigo-600 text-white shadow-[0_0_20px_rgba(6,182,212,0.4)]' 
-                        : 'bg-slate-950/70 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
-                    }`}
-                  >
-                    <IconComponent className="w-3.5 h-3.5" />
-                    <span>{feat.title}</span>
-                  </button>
-                );
-              })}
+            {/* Bento Card 1: Silent Gap Radar with Animated Rotating Scanner */}
+            <div className="p-8 rounded-3xl bg-[#080C1E]/95 border border-white/[0.1] hover:border-amber-500/40 transition-all shadow-2xl flex flex-col justify-between space-y-6 relative overflow-hidden group">
+              
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-mono font-bold text-amber-400 px-2.5 py-0.5 rounded-full bg-amber-950 border border-amber-800">
+                    RADAR SURVEILLANCE
+                  </span>
+                  <AlertTriangle className="w-5 h-5 text-amber-400" />
+                </div>
+                <h3 className="text-2xl font-black text-white">Silent Gap Radar™</h3>
+                <p className="text-slate-300 text-sm leading-relaxed font-sans">
+                  Surfaces features and user stories that exist in code but have zero automated tests. Eliminates blind spots before they reach production.
+                </p>
+              </div>
+
+              {/* Visual Radar Mockup */}
+              <div className="p-6 rounded-2xl bg-[#060814] border border-amber-500/30 space-y-4">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <span className="text-amber-300 font-bold flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+                    Live Test Gap Surveillance
+                  </span>
+                  <span className="text-[10px] bg-amber-950 px-2 py-0.5 rounded text-amber-200 border border-amber-800">
+                    1 GAP FLAGGED
+                  </span>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-xs">
+                  <div className="space-y-0.5">
+                    <div className="text-white font-bold">Snapshot Diff & Query</div>
+                    <div className="text-slate-400 text-[11px]">Implemented in CAP-213</div>
+                  </div>
+                  <span className="px-2 py-1 rounded bg-rose-950/80 border border-rose-500/50 text-rose-300 font-mono text-[10px] font-bold">
+                    MISSING TEST
+                  </span>
+                </div>
+              </div>
+
             </div>
 
-            {/* Active Tab Content Card */}
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeFeature.id}
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -15 }}
-                transition={{ duration: 0.25 }}
-                className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center"
-              >
-                {/* Left: Description & Highlights */}
-                <div className="space-y-6">
-                  <div className="space-y-2">
-                    <span className={`text-[10px] font-mono uppercase font-bold px-2.5 py-1 rounded-full border ${activeFeature.borderColor} ${activeFeature.textColor} bg-black/40`}>
-                      {activeFeature.tag}
-                    </span>
-                    <h3 className="text-2xl sm:text-3xl font-black text-white leading-tight">
-                      {activeFeature.headline}
-                    </h3>
-                    <p className="text-slate-300 text-sm sm:text-base leading-relaxed font-sans">
-                      {activeFeature.description}
-                    </p>
-                  </div>
+            {/* Bento Card 2: Ask ReqVision (Natural Language Engine) */}
+            <div className="p-8 rounded-3xl bg-[#080C1E]/95 border border-white/[0.1] hover:border-cyan-500/40 transition-all shadow-2xl flex flex-col justify-between space-y-6 relative overflow-hidden group">
+              
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-mono font-bold text-cyan-400 px-2.5 py-0.5 rounded-full bg-cyan-950 border border-cyan-800">
+                    ARCHITECTURE SEARCH
+                  </span>
+                  <MessageSquare className="w-5 h-5 text-cyan-400" />
+                </div>
+                <h3 className="text-2xl font-black text-white">Ask ReqVision™</h3>
+                <p className="text-slate-300 text-sm leading-relaxed font-sans">
+                  Query your architecture in natural language. Instant answers synthesized directly from document evidence with zero hallucination.
+                </p>
+              </div>
 
-                  <div className="space-y-3">
-                    {activeFeature.highlights.map((point, pIdx) => (
-                      <div key={pIdx} className="flex items-start gap-3 text-xs sm:text-sm text-slate-200">
-                        <CheckCircle2 className={`w-4 h-4 shrink-0 mt-0.5 ${activeFeature.textColor}`} />
-                        <span>{point}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="pt-2">
-                    <Link
-                      to="/dashboard"
-                      className="inline-flex items-center gap-2 text-xs font-mono font-bold text-cyan-400 hover:text-cyan-300 transition-colors"
+              {/* Interactive Inquiries */}
+              <div className="p-5 rounded-2xl bg-[#060814] border border-cyan-500/30 space-y-3 font-mono text-xs">
+                <div className="flex flex-wrap gap-2">
+                  {askQueries.map((item, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => setAskQueryIndex(idx)}
+                      className={`px-3 py-1.5 rounded-xl border text-xs transition-all cursor-pointer ${
+                        askQueryIndex === idx
+                          ? 'bg-cyan-950 border-cyan-400 text-cyan-200'
+                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                      }`}
                     >
-                      <span>Explore this in the Dashboard</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
+                      {item.q}
+                    </button>
+                  ))}
                 </div>
 
-                {/* Right: Visual Feature Card Mockup */}
-                <div className={`p-6 sm:p-8 rounded-3xl border ${activeFeature.borderColor} ${activeFeature.glowColor} bg-[#060814]/90 space-y-5 shadow-inner relative overflow-hidden`}>
-                  <div className="flex items-center justify-between border-b border-slate-800/80 pb-4">
-                    <div className="flex items-center gap-2.5">
-                      <div className="p-2 rounded-xl bg-slate-900 border border-slate-800">
-                        <activeFeature.icon className={`w-5 h-5 ${activeFeature.textColor}`} />
-                      </div>
-                      <div>
-                        <div className="font-bold text-white text-sm">{activeFeature.title}</div>
-                        <div className="text-[10px] font-mono text-slate-400">ReqVision Core Module</div>
-                      </div>
-                    </div>
-                    <span className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold border ${activeFeature.borderColor} ${activeFeature.textColor} bg-black/50`}>
-                      {activeFeature.previewBadge}
-                    </span>
+                <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2 text-slate-200 font-sans">
+                  <div className="text-[10px] font-mono text-cyan-400 uppercase font-bold flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                    <span>ReqVision AI Synthesis</span>
                   </div>
-
-                  {/* Dynamic Preview Graphic per feature */}
-                  {activeFeature.id === 'graph' && (
-                    <div className="space-y-3 font-mono text-xs">
-                      <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-cyan-400"></span>
-                          <span className="text-white font-bold">Business Requirement</span>
-                        </div>
-                        <span className="text-cyan-400">➔ Specified By</span>
-                      </div>
-                      <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between ml-4">
-                        <div className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-indigo-400"></span>
-                          <span className="text-white font-bold">System Specification</span>
-                        </div>
-                        <span className="text-indigo-400">➔ Implemented By</span>
-                      </div>
-                      <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between ml-8">
-                        <div className="flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-                          <span className="text-white font-bold">Automated Test Case</span>
-                        </div>
-                        <span className="text-emerald-400">✓ Fully Verified</span>
-                      </div>
-                    </div>
-                  )}
-
-                  {activeFeature.id === 'radar' && (
-                    <div className="space-y-3 font-mono text-xs">
-                      <div className="p-4 rounded-xl bg-rose-950/40 border border-rose-500/40 space-y-2">
-                        <div className="flex items-center justify-between text-rose-300 font-bold">
-                          <span className="flex items-center gap-2">
-                            <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping"></span>
-                            Unverified User Story Alert
-                          </span>
-                          <span className="text-[10px] bg-rose-900/60 px-2 py-0.5 rounded text-rose-200">NEEDS TEST</span>
-                        </div>
-                        <p className="text-slate-300 font-sans text-xs">
-                          Requirement exists in specifications and capability code, but has zero mapped automated tests.
-                        </p>
-                      </div>
-                      <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-slate-400">
-                        <span>Status: Flagged for QA Review</span>
-                        <span className="text-amber-400 font-bold">Action Recommended</span>
-                      </div>
-                    </div>
-                  )}
-
-                  {activeFeature.id === 'impact' && (
-                    <div className="space-y-3 font-mono text-xs">
-                      <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
-                        <span className="text-purple-300 font-bold">Change Request Ingested</span>
-                        <span className="text-slate-400">Specification Update</span>
-                      </div>
-                      <div className="p-3.5 rounded-xl bg-purple-950/40 border border-purple-500/40 space-y-1">
-                        <div className="text-purple-300 font-bold">Direct Modification (AFFECTS)</div>
-                        <div className="text-slate-300 text-xs font-sans">Identifies the exact requirement constraints altered.</div>
-                      </div>
-                      <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
-                        <div className="text-cyan-300 font-bold">Downstream Tests to Re-run</div>
-                        <div className="text-slate-300 text-xs font-sans">Directs QA to the exact automated suites requiring validation.</div>
-                      </div>
-                    </div>
-                  )}
-
-                  {activeFeature.id === 'ask' && (
-                    <div className="space-y-3 font-mono text-xs">
-                      <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 flex items-center gap-2">
-                        <Search className="w-3.5 h-3.5 text-sky-400" />
-                        <span>"Why is this requirement flagged as unverified?"</span>
-                      </div>
-                      <div className="p-3.5 rounded-xl bg-sky-950/30 border border-sky-500/40 space-y-2">
-                        <div className="text-sky-300 font-bold flex items-center gap-2">
-                          <Sparkles className="w-3 h-3" />
-                          <span>ReqVision Answer:</span>
-                        </div>
-                        <p className="text-slate-200 text-xs font-sans leading-relaxed">
-                          The requirement is specified in SRS and implemented in capability services, but no corresponding test procedure was found in the uploaded test suites.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {activeFeature.id === 'matrix' && (
-                    <div className="space-y-2 font-mono text-xs">
-                      <div className="grid grid-cols-3 gap-2 text-[10px] text-slate-400 uppercase font-bold p-2 bg-slate-950 rounded-lg">
-                        <span>Source Req</span>
-                        <span>Mapped Target</span>
-                        <span>Status</span>
-                      </div>
-                      <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-900/80 border border-slate-800 items-center">
-                        <span className="text-white font-bold">Catalog Search</span>
-                        <span className="text-cyan-300">Checkout Service</span>
-                        <span className="text-emerald-400 font-bold">MATCHED</span>
-                      </div>
-                      <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-900/80 border border-slate-800 items-center">
-                        <span className="text-white font-bold">Token Expiry</span>
-                        <span className="text-indigo-300">Auth Test Suite</span>
-                        <span className="text-emerald-400 font-bold">VERIFIED</span>
-                      </div>
-                      <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-900/80 border border-slate-800 items-center">
-                        <span className="text-white font-bold">Snapshot Diff</span>
-                        <span className="text-slate-500">—</span>
-                        <span className="text-amber-400 font-bold">UNMAPPED</span>
-                      </div>
-                    </div>
-                  )}
-
+                  <p className="text-xs leading-relaxed text-white">
+                    {currentAsk.a}
+                  </p>
+                  <div className="text-[10px] font-mono text-slate-400 pt-1 border-t border-slate-800/80">
+                    Chain: <span className="text-cyan-300">{currentAsk.target}</span>
+                  </div>
                 </div>
-              </motion.div>
-            </AnimatePresence>
+              </div>
+
+            </div>
+
+            {/* Bento Card 3: DualPerspective™ OS (Business vs Engineering View) */}
+            <div className="p-8 rounded-3xl bg-[#080C1E]/95 border border-white/[0.1] hover:border-indigo-500/40 transition-all shadow-2xl flex flex-col justify-between space-y-6 relative overflow-hidden group">
+              
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-mono font-bold text-indigo-400 px-2.5 py-0.5 rounded-full bg-indigo-950 border border-indigo-800">
+                    PERSPECTIVE ENGINE
+                  </span>
+                  <Eye className="w-5 h-5 text-indigo-400" />
+                </div>
+                <h3 className="text-2xl font-black text-white">DualPerspective OS™</h3>
+                <p className="text-slate-300 text-sm leading-relaxed font-sans">
+                  One shared truth for executives and engineers. Switch between high-level business readiness and deep technical connection contracts with one click.
+                </p>
+              </div>
+
+              {/* Live View Toggle */}
+              <div className="space-y-3">
+                <div className="flex items-center p-1 rounded-xl bg-slate-950 border border-slate-800">
+                  <button
+                    onClick={() => setPerspectiveMode('business')}
+                    className={`flex-1 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+                      perspectiveMode === 'business' 
+                        ? 'bg-blue-600 text-white shadow-md' 
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Business View
+                  </button>
+                  <button
+                    onClick={() => setPerspectiveMode('engineering')}
+                    className={`flex-1 py-1.5 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
+                      perspectiveMode === 'engineering' 
+                        ? 'bg-cyan-600 text-white shadow-md' 
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Engineering View
+                  </button>
+                </div>
+
+                <div className="p-4 rounded-xl bg-[#060814] border border-slate-800 space-y-2 text-xs font-mono">
+                  {perspectiveMode === 'business' ? (
+                    <div className="space-y-1.5 font-sans">
+                      <div className="text-emerald-400 font-bold flex items-center gap-1.5 text-xs">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Feature Implemented & Verified</span>
+                      </div>
+                      <p className="text-slate-300 text-xs leading-relaxed">
+                        Catalog circulation rules are fully operational in downstream capabilities and confirmed across regression tests.
+                      </p>
+                      <span className="text-[10px] font-mono text-slate-400">Status: Safe for Production Release</span>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-cyan-400 font-bold">
+                        <span>REQ-101 ➔ CAP-201</span>
+                        <span className="text-emerald-400">MATCHED</span>
+                      </div>
+                      <div className="text-slate-400 text-[11px]">
+                        CONTRACT: IMPLEMENTED_BY
+                      </div>
+                      <div className="text-slate-400 text-[10px] pt-1 border-t border-slate-800">
+                        Evidence: Semantic Intent & Exact Lexical Overlap Confirmed
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+            </div>
+
+            {/* Bento Card 4: Change Impact Blast Radius */}
+            <div className="p-8 rounded-3xl bg-[#080C1E]/95 border border-white/[0.1] hover:border-purple-500/40 transition-all shadow-2xl flex flex-col justify-between space-y-6 relative overflow-hidden group">
+              
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-mono font-bold text-purple-400 px-2.5 py-0.5 rounded-full bg-purple-950 border border-purple-800">
+                    BLAST RADIUS ENGINE
+                  </span>
+                  <GitPullRequest className="w-5 h-5 text-purple-400" />
+                </div>
+                <h3 className="text-2xl font-black text-white">Change Impact Analysis™</h3>
+                <p className="text-slate-300 text-sm leading-relaxed font-sans">
+                  When specifications or requirements shift, calculates direct modifications and downstream cascading effects so you know what needs testing.
+                </p>
+              </div>
+
+              {/* Impact Visualizer */}
+              <div className="p-5 rounded-2xl bg-[#060814] border border-slate-800 space-y-3 font-mono text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-amber-400 font-bold">Change Request Ingested</span>
+                  <span className="text-cyan-400 font-bold">Blast Radius: Confined</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
+                    <div className="text-[10px] text-slate-500 uppercase font-bold">Direct Spec</div>
+                    <div className="text-white font-bold">REQ-004</div>
+                    <div className="text-[10px] text-slate-400">Scale Parameters</div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
+                    <div className="text-[10px] text-slate-500 uppercase font-bold">Downstream Code</div>
+                    <div className="text-sky-400 font-bold">CAP-202</div>
+                    <div className="text-[10px] text-slate-400">Lock Manager</div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
+                    <div className="text-[10px] text-slate-500 uppercase font-bold">Test To Re-run</div>
+                    <div className="text-emerald-400 font-bold">TC-402</div>
+                    <div className="text-[10px] text-slate-400">Stress Suite</div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
 
           </div>
         </section>
@@ -627,12 +844,37 @@ export default function Home() {
               How ReqVision AI Works
             </h2>
             <p className="text-slate-400 text-base max-w-xl mx-auto">
-              From raw specification documents to a living, verifiable architecture in three simple steps.
+              From raw specification documents to a living, verifiable architecture in three steps.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {workflowSteps.map((step, idx) => (
+            {[
+              {
+                step: '01',
+                title: 'Upload Your Documents',
+                desc: 'Drop in your Business Requirements, System Specifications, User Stories, Test Plans, or Change Requests (.docx, .pdf, text).',
+                icon: UploadCloud,
+                color: 'text-cyan-400',
+                border: 'border-cyan-500/30'
+              },
+              {
+                step: '02',
+                title: 'Autonomous AI Mapping',
+                desc: 'The matching engine parses artifacts, understands semantic intent, and maps cross-document relationships without manual tagging.',
+                icon: BrainCircuit,
+                color: 'text-indigo-400',
+                border: 'border-indigo-500/30'
+              },
+              {
+                step: '03',
+                title: 'Explore, Verify & Export',
+                desc: 'Navigate the interactive graph, inspect untested gaps on the risk radar, simulate change impacts, and export audit reports.',
+                icon: Sparkles,
+                color: 'text-emerald-400',
+                border: 'border-emerald-500/30'
+              }
+            ].map((step, idx) => (
               <div 
                 key={idx}
                 className="p-8 rounded-3xl bg-[#080B1A]/90 border border-white/[0.08] hover:border-cyan-500/40 transition-all space-y-4 shadow-xl relative overflow-hidden group"
@@ -657,7 +899,7 @@ export default function Home() {
         </section>
 
         {/* ── LIVE INGESTION WORKBENCH ───────────────────────────────────────── */}
-        <section id="workbench" className="pt-8 pb-24 scroll-mt-24" ref={demoRef}>
+        <section className="pt-8 pb-24 scroll-mt-24" ref={demoRef}>
           <div className="text-center mb-12 space-y-3">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-cyan-950/80 border border-cyan-500/40 text-cyan-300 text-xs font-mono font-bold tracking-widest uppercase shadow-sm">
               <Sparkles className="w-3.5 h-3.5 text-amber-400" /> TRY IT NOW
@@ -683,7 +925,7 @@ export default function Home() {
         {/* ── FREQUENTLY ASKED QUESTIONS ────────────────────────────────────── */}
         <section className="py-20 max-w-4xl mx-auto space-y-8">
           <div className="text-center space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs font-mono font-bold text-slate-400 uppercase tracking-widest">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs font-mono font-bold text-slate-400 uppercase tracking-widest">
               <HelpCircle className="w-3.5 h-3.5 text-cyan-400" /> COMMON QUESTIONS
             </div>
             <h2 className="text-3xl md:text-4xl font-black text-white tracking-tight">
