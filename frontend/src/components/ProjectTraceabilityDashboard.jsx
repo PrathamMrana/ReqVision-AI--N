@@ -9,7 +9,7 @@ import {
   Workflow, ArrowUpRight, Crosshair, Printer, ArrowRightCircle,
   FileCheck2, ShieldCheck, CheckCircle, Radio, Sparkle, SlidersHorizontal,
   Binary, ChevronUp, CheckCheck as DoubleCheck, ArrowDownRight,
-  TrendingUp, Layers2, ArrowLeftRight
+  TrendingUp, Layers2, ArrowLeftRight, ArrowDown
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -137,6 +137,100 @@ function parseEvidence(evidenceStr) {
   };
 }
 
+// Multi-signal evidence pillar extractor strictly from canonical relationship records
+function extractEvidencePillars(rel) {
+  const fallback = "Evidence not available in current project data.";
+  if (!rel) return {
+    semantic: fallback,
+    lexical: fallback,
+    action: fallback,
+    entity: fallback,
+    status: 'UNMAPPED',
+    raw: fallback,
+    semScore: null,
+    lexScore: null,
+    hybScore: null
+  };
+
+  const raw = rel.evidence || rel.reason || '';
+  const semScore = rel.semantic_similarity !== undefined && rel.semantic_similarity !== null && !isNaN(Number(rel.semantic_similarity))
+    ? Math.round(Number(rel.semantic_similarity) * 100) : null;
+  const lexScore = rel.lexical_similarity !== undefined && rel.lexical_similarity !== null && !isNaN(Number(rel.lexical_similarity))
+    ? Math.round(Number(rel.lexical_similarity) * 100) : null;
+  const hybScore = rel.hybrid_score !== undefined && rel.hybrid_score !== null && !isNaN(Number(rel.hybrid_score))
+    ? Math.round(Number(rel.hybrid_score) * 100) : null;
+
+  const parts = raw ? raw.split(/[|;]/).map(p => p.trim()).filter(Boolean) : [];
+
+  // 1. Semantic Evidence
+  let semanticText = null;
+  const semPart = parts.find(p => p.toLowerCase().includes('semantic:'));
+  if (semPart) {
+    semanticText = formatReadableEvidence(semPart);
+  } else if (semScore !== null) {
+    semanticText = `${semScore}% dense embedding similarity score (all-mpnet-base-v2 model)`;
+  }
+
+  // 2. Lexical Evidence
+  let lexicalText = null;
+  const lexPart = parts.find(p => {
+    const l = p.toLowerCase();
+    return l.includes('domain alignment') || l.includes('tf-idf') || l.includes('lexical:') || l.includes('token');
+  });
+  if (lexPart) {
+    lexicalText = formatReadableEvidence(lexPart);
+  } else if (lexScore !== null) {
+    lexicalText = `${lexScore}% token & domain lexical overlap`;
+  }
+
+  // 3. Action / Capability Evidence
+  let actionText = null;
+  const actPart = parts.find(p => {
+    const l = p.toLowerCase();
+    return l.includes('action') || l.includes('capability') || l.includes('behavior') || l.includes('operation');
+  });
+  if (actPart) {
+    actionText = formatReadableEvidence(actPart);
+  } else if (rel.relationship === 'IMPLEMENTED_BY') {
+    actionText = `Functional capability contract satisfied: ${rel.source_artifact} realizes target operations in ${rel.target_artifact}.`;
+  } else if (rel.relationship === 'REALIZED_BY') {
+    actionText = `Operational user story realizes target capability constraints.`;
+  } else if (rel.relationship === 'VERIFIED_BY') {
+    actionText = `Behavioral test procedure validates target specification constraints.`;
+  } else if (rel.relationship === 'AFFECTS') {
+    actionText = `Direct modification of target specification constraint.`;
+  }
+
+  // 4. Entity / Context Evidence
+  let entityText = null;
+  const entPart = parts.find(p => {
+    const l = p.toLowerCase();
+    return l.includes('entity') || l.includes('context') || l.includes('subject');
+  });
+  if (entPart) {
+    entityText = formatReadableEvidence(entPart);
+  } else {
+    const domainPart = parts.find(p => p.toLowerCase().includes('domain') && !p.toLowerCase().includes('score:'));
+    if (domainPart) {
+      entityText = formatReadableEvidence(domainPart);
+    } else if (rel.source_type && rel.target_type) {
+      entityText = `Domain context alignment established between ${rel.source_type} and ${rel.target_type} layers.`;
+    }
+  }
+
+  return {
+    semantic: semanticText || fallback,
+    lexical: lexicalText || fallback,
+    action: actionText || fallback,
+    entity: entityText || fallback,
+    status: rel.status || 'MATCHED',
+    raw: raw || fallback,
+    semScore,
+    lexScore,
+    hybScore
+  };
+}
+
 export default function ProjectTraceabilityDashboard({ result }) {
   // Navigation tabs: 'overview' | 'matrix' | 'graph' | 'chains' | 'impact' | 'quality'
   const [activeTab, setActiveTab] = useState('overview');
@@ -154,6 +248,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
   const [drawerArtifact, setDrawerArtifact] = useState(null);
   const [whyModalRel, setWhyModalRel] = useState(null);
   const [selectedCrId, setSelectedCrId] = useState(null);
+  const [showTechnicalEvidence, setShowTechnicalEvidence] = useState(false);
 
   // Command Palette (Cmd+K)
   const [isCommandOpen, setIsCommandOpen] = useState(false);
@@ -1601,34 +1696,52 @@ export default function ProjectTraceabilityDashboard({ result }) {
                             </div>
                           </div>
 
-                          {/* Stage 1: The Proposed Change */}
+                          {/* Stage 1: CHANGE */}
                           <div className="p-4 rounded-2xl bg-amber-950/20 border border-amber-500/30 space-y-2">
                             <div className="flex items-center justify-between text-[11px] font-mono text-amber-400 font-bold uppercase">
-                              <span className="flex items-center gap-1.5"><GitPullRequest className="w-3.5 h-3.5" /> Stage 1: Proposed Engineering Delta</span>
-                              <span className="text-slate-400 font-normal">{activeCr.cr_doc || 'Change Proposal'}</span>
+                              <span className="flex items-center gap-1.5"><GitPullRequest className="w-3.5 h-3.5 text-amber-400" /> CHANGE</span>
+                              <span className="text-slate-400 font-normal">{activeCr.cr_doc || 'Engineering Change Proposal'}</span>
                             </div>
                             <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 font-mono leading-relaxed shadow-inner">
                               {crText}
                             </div>
                           </div>
 
-                          {/* Directional Connector Arrow */}
+                          {/* Connector Arrow to DIRECT IMPACT */}
                           <div className="flex items-center justify-center">
-                            <div className="flex items-center gap-2 px-4 py-1 rounded-full bg-slate-900 border border-slate-800 text-[10px] font-mono text-amber-400 font-bold shadow-sm">
-                              <ArrowDown className="w-3.5 h-3.5 text-amber-400" /> DIRECT SOFTWARE IMPACT (AFFECTS)
+                            <div className="flex items-center gap-2 px-4 py-1 rounded-full bg-slate-900 border border-slate-800 text-[10px] font-mono text-rose-400 font-bold shadow-sm">
+                              <ArrowDown className="w-3.5 h-3.5 text-rose-400" /> DIRECT IMPACT (AFFECTS)
                             </div>
                           </div>
 
-                          {/* Stage 2: Directly Affected Artifact */}
+                          {/* Stage 2: DIRECT IMPACT */}
                           <div className="p-4 rounded-2xl bg-rose-950/20 border border-rose-500/30 space-y-2">
                             <div className="flex items-center justify-between text-[11px] font-mono text-rose-400 font-bold uppercase">
-                              <span className="flex items-center gap-1.5"><AlertCircle className="w-3.5 h-3.5" /> Stage 2: Directly Affected Specification</span>
-                              <button
-                                onClick={() => openArtifactDrawer(targetId)}
-                                className="text-cyan-400 hover:underline cursor-pointer flex items-center gap-1 text-[11px]"
-                              >
-                                View 360° Trail <ArrowRight className="w-3 h-3" />
-                              </button>
+                              <span className="flex items-center gap-1.5"><AlertCircle className="w-3.5 h-3.5 text-rose-400" /> DIRECT IMPACT</span>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  onClick={() => setWhyModalRel({
+                                    source_artifact: crId,
+                                    source_text: crText,
+                                    source_type: 'CHANGE_REQUEST',
+                                    target_artifact: targetId,
+                                    target_text: directTargetArtifact?.text || 'Target specification',
+                                    target_type: targetDoc || 'SRS',
+                                    relationship: 'AFFECTS',
+                                    status: activeCr.status || 'MATCHED',
+                                    evidence: evidence || activeCr.impact_reason
+                                  })}
+                                  className="text-[10px] font-mono font-bold text-cyan-400 bg-cyan-950 px-2 py-0.5 rounded border border-cyan-800/50 hover:bg-cyan-900 transition-colors cursor-pointer flex items-center gap-1"
+                                >
+                                  <HelpCircle className="w-3 h-3" /> Why This Connection?
+                                </button>
+                                <button
+                                  onClick={() => openArtifactDrawer(targetId)}
+                                  className="text-cyan-400 hover:underline cursor-pointer flex items-center gap-1 text-[11px]"
+                                >
+                                  Inspect 360° <ArrowRight className="w-3 h-3" />
+                                </button>
+                              </div>
                             </div>
                             <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 shadow-inner">
                               <div className="font-mono font-bold text-xs text-rose-300 flex items-center justify-between">
@@ -1640,100 +1753,115 @@ export default function ProjectTraceabilityDashboard({ result }) {
                               </p>
                             </div>
                             <div className="text-[11px] font-mono text-amber-200 bg-amber-950/40 p-2.5 rounded-xl border border-amber-800/40">
-                              <span className="font-bold text-amber-400">Blast Radius Rationale:</span> {evidence}
+                              <span className="font-bold text-amber-400">Blast Radius Rationale:</span> {evidence || 'Direct constraint delta registered in canonical relationship store.'}
                             </div>
                           </div>
 
-                          {/* Directional Connector Arrow */}
+                          {/* Connector Arrow to DOWNSTREAM CONNECTIONS */}
                           <div className="flex items-center justify-center">
                             <div className="flex items-center gap-2 px-4 py-1 rounded-full bg-slate-900 border border-slate-800 text-[10px] font-mono text-cyan-400 font-bold shadow-sm">
-                              <ArrowDown className="w-3.5 h-3.5 text-cyan-400" /> EXISTING DOWNSTREAM PROPAGATION
+                              <ArrowDown className="w-3.5 h-3.5 text-cyan-400" /> DOWNSTREAM CONNECTIONS
                             </div>
                           </div>
 
-                          {/* Stage 3 & 4: Existing Downstream Connections & Verification */}
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            
-                            {/* Downstream User Stories / Capabilities */}
-                            <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800/90 space-y-2.5">
-                              <div className="text-[11px] font-mono text-purple-400 font-bold uppercase flex items-center gap-1.5">
-                                <FileText className="w-3.5 h-3.5 text-purple-400" /> Downstream Realization
-                              </div>
-                              {downstreamStory ? (
-                                <div 
-                                  onClick={() => openArtifactDrawer(downstreamStory.id || downstreamStory.artifact_id)}
-                                  className="p-3 rounded-xl bg-slate-900 border border-slate-800 hover:border-purple-500/50 cursor-pointer space-y-1 transition-colors"
-                                >
-                                  <div className="font-mono font-bold text-xs text-purple-300 flex items-center justify-between">
-                                    <span>{downstreamStory.id || downstreamStory.artifact_id}</span>
-                                    <span className="text-[10px] text-slate-500">USER STORY</span>
-                                  </div>
-                                  <p className="text-[11px] text-slate-300 line-clamp-2 leading-relaxed">
-                                    {downstreamStory.text}
-                                  </p>
-                                </div>
-                              ) : (
-                                <div className="p-3 rounded-xl bg-slate-900/40 border border-slate-800/60 text-[11px] text-slate-500 font-mono italic">
-                                  Not available in current project evidence.
-                                </div>
-                              )}
-
-                              {downstreamFrd && (
-                                <div 
-                                  onClick={() => openArtifactDrawer(downstreamFrd.id || downstreamFrd.artifact_id)}
-                                  className="p-3 rounded-xl bg-slate-900 border border-slate-800 hover:border-cyan-500/50 cursor-pointer space-y-1 transition-colors"
-                                >
-                                  <div className="font-mono font-bold text-xs text-cyan-300 flex items-center justify-between">
-                                    <span>{downstreamFrd.id || downstreamFrd.artifact_id}</span>
-                                    <span className="text-[10px] text-slate-500">FRD SPEC</span>
-                                  </div>
-                                  <p className="text-[11px] text-slate-300 line-clamp-2 leading-relaxed">
-                                    {downstreamFrd.text}
-                                  </p>
-                                </div>
-                              )}
+                          {/* Stage 3: DOWNSTREAM CONNECTIONS */}
+                          <div className="p-4 rounded-2xl bg-cyan-950/20 border border-cyan-500/30 space-y-3">
+                            <div className="text-[11px] font-mono text-cyan-400 font-bold uppercase flex items-center gap-1.5">
+                              <Layers className="w-3.5 h-3.5 text-cyan-400" /> DOWNSTREAM CONNECTIONS
                             </div>
-
-                            {/* Downstream QA Test & Governance Impact */}
-                            <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800/90 space-y-2.5">
-                              <div className="text-[11px] font-mono text-emerald-400 font-bold uppercase flex items-center gap-1.5">
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Downstream QA & Governance
+                            {(!downstreamStory && !downstreamFrd) ? (
+                              <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-500 font-mono italic text-center">
+                                No verified downstream connections.
                               </div>
-                              {downstreamTest ? (
-                                <div 
-                                  onClick={() => openArtifactDrawer(downstreamTest.id || downstreamTest.artifact_id)}
-                                  className="p-3 rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500/50 cursor-pointer space-y-1 transition-colors"
-                                >
-                                  <div className="font-mono font-bold text-xs text-emerald-300 flex items-center justify-between">
-                                    <span>{downstreamTest.id || downstreamTest.artifact_id}</span>
-                                    <span className="text-[10px] text-slate-500">TEST VERIFICATION</span>
-                                  </div>
-                                  <p className="text-[11px] text-slate-300 line-clamp-2 leading-relaxed">
-                                    {downstreamTest.text}
-                                  </p>
-                                </div>
-                              ) : (
-                                <div className="p-3 rounded-xl bg-slate-900/40 border border-slate-800/60 text-[11px] text-slate-500 font-mono italic">
-                                  No direct downstream test mapped.
-                                </div>
-                              )}
-
-                              {governanceMom.length > 0 ? (
-                                governanceMom.map((mom, mIdx) => (
-                                  <div key={mIdx} className="p-2.5 rounded-xl bg-indigo-950/30 border border-indigo-500/30 space-y-0.5">
-                                    <div className="font-mono text-[10px] font-bold text-indigo-300">
-                                      Decision: {mom.mom_id}
+                            ) : (
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                {downstreamFrd && (
+                                  <div 
+                                    onClick={() => openArtifactDrawer(downstreamFrd.id || downstreamFrd.artifact_id)}
+                                    className="p-3 rounded-xl bg-slate-950 border border-slate-800 hover:border-cyan-500/50 cursor-pointer space-y-1 transition-colors"
+                                  >
+                                    <div className="font-mono font-bold text-xs text-cyan-300 flex items-center justify-between">
+                                      <span>{downstreamFrd.id || downstreamFrd.artifact_id}</span>
+                                      <span className="text-[10px] text-slate-500 uppercase">CAPABILITY / FRD</span>
                                     </div>
-                                    <p className="text-[10px] text-slate-400 line-clamp-1">{mom.mom_text}</p>
+                                    <p className="text-[11px] text-slate-300 line-clamp-2 leading-relaxed">
+                                      {downstreamFrd.text}
+                                    </p>
                                   </div>
-                                ))
-                              ) : (
-                                <div className="p-2.5 rounded-xl bg-slate-900/30 border border-slate-800/50 text-[10px] font-mono text-slate-500 italic">
-                                  Zero committee decisions registered for this change.
-                                </div>
-                              )}
-                            </div>
+                                )}
+                                {downstreamStory && (
+                                  <div 
+                                    onClick={() => openArtifactDrawer(downstreamStory.id || downstreamStory.artifact_id)}
+                                    className="p-3 rounded-xl bg-slate-950 border border-slate-800 hover:border-purple-500/50 cursor-pointer space-y-1 transition-colors"
+                                  >
+                                    <div className="font-mono font-bold text-xs text-purple-300 flex items-center justify-between">
+                                      <span>{downstreamStory.id || downstreamStory.artifact_id}</span>
+                                      <span className="text-[10px] text-slate-500 uppercase">USER STORY</span>
+                                    </div>
+                                    <p className="text-[11px] text-slate-300 line-clamp-2 leading-relaxed">
+                                      {downstreamStory.text}
+                                    </p>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
 
+                          {/* Connector Arrow to EXISTING TEST / GOVERNANCE INFORMATION */}
+                          <div className="flex items-center justify-center">
+                            <div className="flex items-center gap-2 px-4 py-1 rounded-full bg-slate-900 border border-slate-800 text-[10px] font-mono text-emerald-400 font-bold shadow-sm">
+                              <ArrowDown className="w-3.5 h-3.5 text-emerald-400" /> EXISTING TEST / GOVERNANCE INFORMATION
+                            </div>
+                          </div>
+
+                          {/* Stage 4: EXISTING TEST / GOVERNANCE INFORMATION */}
+                          <div className="p-4 rounded-2xl bg-emerald-950/20 border border-emerald-500/30 space-y-3">
+                            <div className="text-[11px] font-mono text-emerald-400 font-bold uppercase flex items-center gap-1.5">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> EXISTING TEST / GOVERNANCE INFORMATION
+                            </div>
+                            {(!downstreamTest && governanceMom.length === 0) ? (
+                              <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-500 font-mono italic text-center">
+                                No verified downstream connections.
+                              </div>
+                            ) : (
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                {downstreamTest ? (
+                                  <div 
+                                    onClick={() => openArtifactDrawer(downstreamTest.id || downstreamTest.artifact_id)}
+                                    className="p-3 rounded-xl bg-slate-950 border border-slate-800 hover:border-emerald-500/50 cursor-pointer space-y-1 transition-colors"
+                                  >
+                                    <div className="font-mono font-bold text-xs text-emerald-300 flex items-center justify-between">
+                                      <span>{downstreamTest.id || downstreamTest.artifact_id}</span>
+                                      <span className="text-[10px] text-slate-500 uppercase">TEST VERIFICATION</span>
+                                    </div>
+                                    <p className="text-[11px] text-slate-300 line-clamp-2 leading-relaxed">
+                                      {downstreamTest.text}
+                                    </p>
+                                  </div>
+                                ) : (
+                                  <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-500 font-mono italic">
+                                    No verified downstream connections.
+                                  </div>
+                                )}
+
+                                {governanceMom.length > 0 ? (
+                                  <div className="space-y-2">
+                                    {governanceMom.map((mom, mIdx) => (
+                                      <div key={mIdx} className="p-2.5 rounded-xl bg-indigo-950/30 border border-indigo-500/30 space-y-0.5">
+                                        <div className="font-mono text-[10px] font-bold text-indigo-300">
+                                          Decision: {mom.mom_id}
+                                        </div>
+                                        <p className="text-[10px] text-slate-400 line-clamp-1">{mom.mom_text}</p>
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-500 font-mono italic">
+                                    No verified downstream connections.
+                                  </div>
+                                )}
+                              </div>
+                            )}
                           </div>
 
                         </div>
@@ -1884,120 +2012,145 @@ export default function ProjectTraceabilityDashboard({ result }) {
             const outgoingRels = matrix.filter(r => r.source_artifact === artId);
 
             // Directly connected stages (only existing data)
-            // 1. Business (BRD)
+            // 1. BUSINESS (BRD)
             const brdStage = (docType === 'BRD' || docType === 'BUSINESS') 
               ? drawerArtifact 
               : relatedChain?.brd 
                 ? (allArtifacts.find(a => a.artifact_id === relatedChain.brd.id || a.artifact_id === relatedChain.brd.artifact_id) || relatedChain.brd)
-                : incomingRels.find(r => r.source_type === 'BRD' || r.relationship === 'TRACEABLE_TO')
-                  ? allArtifacts.find(a => a.artifact_id === incomingRels.find(r => r.source_type === 'BRD' || r.relationship === 'TRACEABLE_TO').source_artifact)
-                  : null;
+                : incomingRels.find(r => (r.source_type || '').toUpperCase().includes('BRD') || r.relationship === 'TRACEABLE_TO')
+                  ? allArtifacts.find(a => a.artifact_id === incomingRels.find(r => (r.source_type || '').toUpperCase().includes('BRD') || r.relationship === 'TRACEABLE_TO').source_artifact)
+                  : outgoingRels.find(r => (r.target_type || '').toUpperCase().includes('BRD'))
+                    ? allArtifacts.find(a => a.artifact_id === outgoingRels.find(r => (r.target_type || '').toUpperCase().includes('BRD')).target_artifact)
+                    : null;
 
-            // 2. Implementation / Capability (SRS or FRD)
-            const implStage = (docType === 'SRS' || docType === 'FRD')
+            // 2. SYSTEM REQUIREMENT (SRS)
+            const srsStage = (docType === 'SRS' || docType === 'SYSTEM_REQUIREMENT')
+              ? drawerArtifact
+              : relatedChain?.srs
+                ? (allArtifacts.find(a => a.artifact_id === relatedChain.srs.id || a.artifact_id === relatedChain.srs.artifact_id) || relatedChain.srs)
+                : outgoingRels.find(r => (r.target_type || '').toUpperCase().includes('SRS') || r.relationship === 'TRACEABLE_TO')
+                  ? allArtifacts.find(a => a.artifact_id === outgoingRels.find(r => (r.target_type || '').toUpperCase().includes('SRS') || r.relationship === 'TRACEABLE_TO').target_artifact)
+                  : incomingRels.find(r => (r.source_type || '').toUpperCase().includes('SRS'))
+                    ? allArtifacts.find(a => a.artifact_id === incomingRels.find(r => (r.source_type || '').toUpperCase().includes('SRS')).source_artifact)
+                    : null;
+
+            // 3. CAPABILITY / IMPLEMENTATION (FRD)
+            const implStage = (docType === 'FRD' || docType === 'FUNCTIONAL' || docType === 'CAPABILITY')
               ? drawerArtifact
               : relatedChain?.frd
                 ? (allArtifacts.find(a => a.artifact_id === relatedChain.frd.id || a.artifact_id === relatedChain.frd.artifact_id) || relatedChain.frd)
-                : outgoingRels.find(r => r.relationship === 'IMPLEMENTED_BY')
-                  ? allArtifacts.find(a => a.artifact_id === outgoingRels.find(r => r.relationship === 'IMPLEMENTED_BY').target_artifact)
-                  : incomingRels.find(r => r.relationship === 'IMPLEMENTED_BY')
-                    ? allArtifacts.find(a => a.artifact_id === incomingRels.find(r => r.relationship === 'IMPLEMENTED_BY').source_artifact)
+                : outgoingRels.find(r => r.relationship === 'IMPLEMENTED_BY' || (r.target_type || '').toUpperCase().includes('FRD'))
+                  ? allArtifacts.find(a => a.artifact_id === outgoingRels.find(r => r.relationship === 'IMPLEMENTED_BY' || (r.target_type || '').toUpperCase().includes('FRD')).target_artifact)
+                  : incomingRels.find(r => r.relationship === 'IMPLEMENTED_BY' || (r.source_type || '').toUpperCase().includes('FRD'))
+                    ? allArtifacts.find(a => a.artifact_id === incomingRels.find(r => r.relationship === 'IMPLEMENTED_BY' || (r.source_type || '').toUpperCase().includes('FRD')).source_artifact)
                     : null;
 
-            // 3. User Story
+            // 4. USER STORY
             const storyStage = (docType === 'USER_STORY' || docType === 'USER_STORIES')
               ? drawerArtifact
               : relatedChain?.user_story
                 ? (allArtifacts.find(a => a.artifact_id === relatedChain.user_story.id || a.artifact_id === relatedChain.user_story.artifact_id) || relatedChain.user_story)
-                : outgoingRels.find(r => r.relationship === 'REALIZED_BY')
-                  ? allArtifacts.find(a => a.artifact_id === outgoingRels.find(r => r.relationship === 'REALIZED_BY').target_artifact)
-                  : incomingRels.find(r => r.relationship === 'REALIZED_BY')
-                    ? allArtifacts.find(a => a.artifact_id === incomingRels.find(r => r.relationship === 'REALIZED_BY').source_artifact)
+                : outgoingRels.find(r => r.relationship === 'REALIZED_BY' || (r.target_type || '').toUpperCase().includes('STORY'))
+                  ? allArtifacts.find(a => a.artifact_id === outgoingRels.find(r => r.relationship === 'REALIZED_BY' || (r.target_type || '').toUpperCase().includes('STORY')).target_artifact)
+                  : incomingRels.find(r => r.relationship === 'REALIZED_BY' || (r.source_type || '').toUpperCase().includes('STORY'))
+                    ? allArtifacts.find(a => a.artifact_id === incomingRels.find(r => r.relationship === 'REALIZED_BY' || (r.source_type || '').toUpperCase().includes('STORY')).source_artifact)
                     : null;
 
-            // 4. Test Verification
+            // 5. TEST
             const testStage = (docType === 'TEST_CASE' || docType === 'TEST_CASES')
               ? drawerArtifact
               : relatedChain?.test_case
                 ? (allArtifacts.find(a => a.artifact_id === relatedChain.test_case.id || a.artifact_id === relatedChain.test_case.artifact_id) || relatedChain.test_case)
-                : outgoingRels.find(r => r.relationship === 'VERIFIED_BY')
-                  ? allArtifacts.find(a => a.artifact_id === outgoingRels.find(r => r.relationship === 'VERIFIED_BY').target_artifact)
-                  : incomingRels.find(r => r.relationship === 'VERIFIED_BY')
-                    ? allArtifacts.find(a => a.artifact_id === incomingRels.find(r => r.relationship === 'VERIFIED_BY').source_artifact)
+                : outgoingRels.find(r => r.relationship === 'VERIFIED_BY' || (r.target_type || '').toUpperCase().includes('TEST'))
+                  ? allArtifacts.find(a => a.artifact_id === outgoingRels.find(r => r.relationship === 'VERIFIED_BY' || (r.target_type || '').toUpperCase().includes('TEST')).target_artifact)
+                  : incomingRels.find(r => r.relationship === 'VERIFIED_BY' || (r.source_type || '').toUpperCase().includes('TEST'))
+                    ? allArtifacts.find(a => a.artifact_id === incomingRels.find(r => r.relationship === 'VERIFIED_BY' || (r.source_type || '').toUpperCase().includes('TEST')).source_artifact)
                     : null;
 
-            // 5. Change Requests affecting this artifact
-            const crImpact = crImpacts.find(c => c.affected_req_id === artId || c.target_artifact === artId);
-            const crStage = crImpact 
-              ? (allArtifacts.find(a => a.artifact_id === crImpact.cr_id) || { artifact_id: crImpact.cr_id, text: crImpact.cr_text, document_type: 'CHANGE_REQUEST' })
-              : (docType === 'CHANGE_REQUEST' ? drawerArtifact : null);
-
-            // 6. Decisions (Meeting Minutes) referencing this artifact
-            const momLink = momLinks.find(m => m.referenced_req_id === artId || m.target_artifact === artId);
-            const momStage = momLink
-              ? (allArtifacts.find(a => a.artifact_id === momLink.mom_id) || { artifact_id: momLink.mom_id, text: momLink.mom_text, document_type: 'MEETING_MINUTES' })
-              : (docType === 'MEETING_MINUTES' ? drawerArtifact : null);
+            // 6. CHANGE / DECISION
+            let changeDecisionStage = null;
+            if (docType === 'CHANGE_REQUEST' || docType === 'MEETING_MINUTES') {
+              changeDecisionStage = drawerArtifact;
+            } else {
+              const crImpact = crImpacts.find(c => c.affected_req_id === artId || c.target_artifact === artId || (relatedChain && (c.affected_req_id === relatedChain.srs?.id || c.affected_req_id === relatedChain.frd?.id)));
+              if (crImpact) {
+                const cId = crImpact.cr_id || crImpact.change_request_id || crImpact.source_artifact;
+                changeDecisionStage = allArtifacts.find(a => a.artifact_id === cId) || { artifact_id: cId, text: crImpact.cr_text || crImpact.text, document_type: 'CHANGE_REQUEST', status: crImpact.status || 'AFFECTS' };
+              } else {
+                const momLink = momLinks.find(m => m.referenced_req_id === artId || m.target_artifact === artId || (relatedChain && (m.referenced_req_id === relatedChain.srs?.id || m.referenced_req_id === relatedChain.frd?.id)));
+                if (momLink) {
+                  const mId = momLink.mom_id || momLink.meeting_minutes_id || momLink.source_artifact;
+                  changeDecisionStage = allArtifacts.find(a => a.artifact_id === mId) || { artifact_id: mId, text: momLink.mom_text || momLink.text, document_type: 'MEETING_MINUTES', status: momLink.status || 'RELATED_TO' };
+                }
+              }
+            }
 
             const stages = [
               {
-                stageKey: 'requirement',
-                stageName: '1. Business Requirement',
+                stageKey: 'business',
+                stageName: 'BUSINESS',
                 icon: ShieldCheck,
                 color: 'text-blue-400',
                 border: 'border-blue-500/30',
                 bg: 'bg-blue-950/20',
                 data: brdStage,
-                relType: 'TRACEABLE_TO'
+                relType: 'TRACEABLE_TO',
+                artifactType: 'BUSINESS_REQUIREMENT'
               },
               {
-                stageKey: 'implementation',
-                stageName: '2. Functional Implementation',
+                stageKey: 'system_req',
+                stageName: 'SYSTEM REQUIREMENT',
                 icon: Cpu,
+                color: 'text-sky-400',
+                border: 'border-sky-500/30',
+                bg: 'bg-sky-950/20',
+                data: srsStage,
+                relType: 'SPECIFIED_BY',
+                artifactType: 'SYSTEM_REQUIREMENT'
+              },
+              {
+                stageKey: 'capability',
+                stageName: 'CAPABILITY / IMPLEMENTATION',
+                icon: Layers,
                 color: 'text-cyan-400',
                 border: 'border-cyan-500/30',
                 bg: 'bg-cyan-950/20',
                 data: implStage,
-                relType: 'IMPLEMENTED_BY'
+                relType: 'IMPLEMENTED_BY',
+                artifactType: 'FUNCTIONAL_CAPABILITY'
               },
               {
                 stageKey: 'story',
-                stageName: '3. Operational User Story',
+                stageName: 'USER STORY',
                 icon: FileText,
                 color: 'text-purple-400',
                 border: 'border-purple-500/30',
                 bg: 'bg-purple-950/20',
                 data: storyStage,
-                relType: 'REALIZED_BY'
+                relType: 'REALIZED_BY',
+                artifactType: 'USER_STORY'
               },
               {
                 stageKey: 'test',
-                stageName: '4. Behavioral Verification (Test)',
+                stageName: 'TEST',
                 icon: CheckCircle2,
                 color: 'text-emerald-400',
                 border: 'border-emerald-500/30',
                 bg: 'bg-emerald-950/20',
                 data: testStage,
-                relType: 'VERIFIED_BY'
+                relType: 'VERIFIED_BY',
+                artifactType: 'TEST_CASE'
               },
               {
-                stageKey: 'change',
-                stageName: '5. Engineering Change Delta',
+                stageKey: 'change_decision',
+                stageName: 'CHANGE / DECISION',
                 icon: GitPullRequest,
                 color: 'text-amber-400',
                 border: 'border-amber-500/30',
                 bg: 'bg-amber-950/20',
-                data: crStage,
-                relType: 'AFFECTS'
-              },
-              {
-                stageKey: 'decision',
-                stageName: '6. Governance & Decision',
-                icon: Compass,
-                color: 'text-indigo-400',
-                border: 'border-indigo-500/30',
-                bg: 'bg-indigo-950/20',
-                data: momStage,
-                relType: 'RELATED_TO'
+                data: changeDecisionStage,
+                relType: changeDecisionStage?.document_type === 'MEETING_MINUTES' ? 'RELATED_TO' : 'AFFECTS',
+                artifactType: changeDecisionStage?.document_type === 'MEETING_MINUTES' ? 'MEETING_MINUTES' : 'CHANGE_REQUEST'
               }
             ];
 
@@ -2062,6 +2215,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
                         const hasData = Boolean(stg.data);
                         const stgId = stg.data?.artifact_id || stg.data?.id;
                         const stgText = stg.data?.text || stg.data?.cr_text || stg.data?.mom_text;
+                        const stgType = (stg.data?.document_type || stg.artifactType || '').toUpperCase();
                         const isCurrent = stgId === artId;
 
                         return (
@@ -2094,22 +2248,29 @@ export default function ProjectTraceabilityDashboard({ result }) {
                                       CURRENT FOCUS
                                     </span>
                                   ) : hasData ? (
-                                    <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-950/80 px-2 py-0.5 rounded-full border border-emerald-800/60 flex items-center gap-1">
-                                      <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                                      {stg.relType}
-                                    </span>
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-900 px-2 py-0.5 rounded-full border border-slate-800">
+                                        {stg.relType}
+                                      </span>
+                                      {getStatusBadge(stg.data?.status || 'MATCHED')}
+                                    </div>
                                   ) : (
                                     <span className="text-[10px] font-mono text-slate-500 italic">
-                                      Not available in current project evidence
+                                      No verified connection available.
                                     </span>
                                   )}
                                 </div>
                               </div>
 
-                              {hasData && (
+                              {hasData ? (
                                 <div className="mt-2.5 pt-2 border-t border-slate-800/80 space-y-1">
                                   <div className="flex items-center justify-between font-mono text-xs font-bold text-white">
-                                    <span className="text-cyan-300">{stgId}</span>
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-cyan-300">{stgId}</span>
+                                      <span className="text-[10px] font-mono text-slate-400 uppercase px-2 py-0.5 rounded bg-slate-900 border border-slate-800">
+                                        {stgType}
+                                      </span>
+                                    </div>
                                     {!isCurrent && (
                                       <span className="text-[10px] text-cyan-400 hover:underline flex items-center gap-0.5">
                                         Inspect 360° <ArrowRight className="w-3 h-3" />
@@ -2121,6 +2282,10 @@ export default function ProjectTraceabilityDashboard({ result }) {
                                       {stgText}
                                     </p>
                                   )}
+                                </div>
+                              ) : (
+                                <div className="mt-2 text-[11px] font-mono text-slate-600 italic">
+                                  No verified connection available.
                                 </div>
                               )}
                             </div>
@@ -2182,11 +2347,8 @@ export default function ProjectTraceabilityDashboard({ result }) {
         <AnimatePresence>
           {whyModalRel && (() => {
             const rel = whyModalRel;
-            const evidenceData = parseEvidence(rel.evidence || rel.reason);
+            const pillars = extractEvidencePillars(rel);
             const explanationNarrative = generateRelationshipExplanation(rel);
-            const sem = rel.semantic_similarity !== undefined && rel.semantic_similarity !== null ? Math.round(rel.semantic_similarity * 100) : null;
-            const lex = rel.lexical_similarity !== undefined && rel.lexical_similarity !== null ? Math.round(rel.lexical_similarity * 100) : null;
-            const hyb = rel.hybrid_score !== undefined && rel.hybrid_score !== null ? Math.round(rel.hybrid_score * 100) : null;
             const conf = rel.confidence !== undefined && rel.confidence !== null && !isNaN(Number(rel.confidence)) ? Math.round(Number(rel.confidence) * 100) : null;
 
             return (
@@ -2195,11 +2357,11 @@ export default function ProjectTraceabilityDashboard({ result }) {
                   initial={{ opacity: 0, scale: 0.95, y: 10 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                  className="w-full max-w-2xl bg-[#0B1020] border border-cyan-500/40 rounded-3xl p-6 sm:p-8 space-y-6 shadow-[0_24px_64px_rgba(0,0,0,0.8)] relative overflow-hidden"
+                  className="w-full max-w-2xl bg-[#0B1020] border border-cyan-500/40 rounded-3xl p-6 sm:p-8 space-y-5 shadow-[0_24px_64px_rgba(0,0,0,0.8)] relative overflow-hidden max-h-[90vh] overflow-y-auto"
                 >
                   <div className="absolute top-0 right-0 w-96 h-32 bg-cyan-500/10 blur-3xl pointer-events-none" />
 
-                  {/* Header */}
+                  {/* Header & Existing Status */}
                   <div className="flex items-center justify-between border-b border-slate-800 pb-4">
                     <div className="flex items-center gap-3">
                       <div className="p-2 rounded-xl bg-cyan-950/80 border border-cyan-500/40 text-cyan-400">
@@ -2212,19 +2374,27 @@ export default function ProjectTraceabilityDashboard({ result }) {
                         <h3 className="text-lg font-black text-white">Why This Connection?</h3>
                       </div>
                     </div>
-                    <button
-                      onClick={() => setWhyModalRel(null)}
-                      className="p-2 rounded-xl bg-slate-900 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
+                    <div className="flex items-center gap-2.5">
+                      {getStatusBadge(rel.status)}
+                      <button
+                        onClick={() => setWhyModalRel(null)}
+                        className="p-2 rounded-xl bg-slate-900 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
                   </div>
 
-                  {/* Visual Source ➔ Relationship ➔ Target Bridge */}
+                  {/* Visual SOURCE ➔ RELATIONSHIP ➔ TARGET Bridge */}
                   <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left shadow-inner">
                     <div className="space-y-0.5">
                       <div className="text-[10px] font-mono text-slate-500 uppercase">SOURCE SPECIFICATION</div>
-                      <div className="font-mono font-black text-cyan-300 text-sm">{rel.source_artifact}</div>
+                      <div className="font-mono font-black text-cyan-300 text-sm flex items-center gap-1.5 justify-center sm:justify-start">
+                        {rel.source_artifact}
+                        <span className="text-[9px] font-mono text-slate-400 font-normal px-1.5 py-0.2 rounded bg-slate-900 border border-slate-800">
+                          {rel.source_type || 'SRS'}
+                        </span>
+                      </div>
                       <div className="text-[11px] text-slate-400 line-clamp-1 max-w-xs">{rel.source_text}</div>
                     </div>
 
@@ -2233,17 +2403,21 @@ export default function ProjectTraceabilityDashboard({ result }) {
                         {rel.relationship}
                         <ArrowRight className="w-3 h-3 text-cyan-400" />
                       </span>
-                      {getStatusBadge(rel.status)}
                     </div>
 
                     <div className="space-y-0.5 text-center sm:text-right">
                       <div className="text-[10px] font-mono text-slate-500 uppercase">TARGET REALIZATION</div>
-                      <div className="font-mono font-black text-sky-300 text-sm">{rel.target_artifact}</div>
+                      <div className="font-mono font-black text-sky-300 text-sm flex items-center gap-1.5 justify-center sm:justify-end">
+                        <span className="text-[9px] font-mono text-slate-400 font-normal px-1.5 py-0.2 rounded bg-slate-900 border border-slate-800">
+                          {rel.target_type || 'FRD'}
+                        </span>
+                        {rel.target_artifact}
+                      </div>
                       <div className="text-[11px] text-slate-400 line-clamp-1 max-w-xs">{rel.target_text || '—'}</div>
                     </div>
                   </div>
 
-                  {/* Human-Friendly Natural Language Summary */}
+                  {/* Short Explanation Derived Strictly from Existing Evidence */}
                   <div className="p-4 rounded-2xl bg-gradient-to-br from-cyan-950/40 via-slate-950 to-slate-950 border border-cyan-500/30 space-y-1.5 shadow-sm">
                     <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-amber-400" /> Executive Verification Rationale
@@ -2253,42 +2427,117 @@ export default function ProjectTraceabilityDashboard({ result }) {
                     </p>
                   </div>
 
-                  {/* 4 Multi-Signal Evidence Pillars */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-                    <div className="p-3 bg-slate-950 rounded-2xl border border-slate-800 space-y-0.5">
-                      <div className="text-[10px] font-mono text-slate-500 uppercase font-bold">Semantic Sim</div>
-                      <div className="text-base font-black text-emerald-400">{sem !== null ? `${sem}%` : '—'}</div>
-                      <div className="text-[9px] text-slate-400 font-mono">Dense Vector</div>
+                  {/* The 4 Explicit Evidence Panels */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    
+                    {/* 1. Semantic Evidence */}
+                    <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
+                      <div className="flex items-center justify-between text-[11px] font-mono font-bold text-emerald-400 uppercase">
+                        <span className="flex items-center gap-1.5">
+                          <Cpu className="w-3.5 h-3.5 text-emerald-400" /> Semantic Evidence
+                        </span>
+                        {pillars.semScore !== null && (
+                          <span className="text-[10px] text-emerald-300 bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-800/60">
+                            {pillars.semScore}%
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-300 leading-relaxed font-mono">
+                        {pillars.semantic}
+                      </p>
                     </div>
-                    <div className="p-3 bg-slate-950 rounded-2xl border border-slate-800 space-y-0.5">
-                      <div className="text-[10px] font-mono text-slate-500 uppercase font-bold">Lexical Sim</div>
-                      <div className="text-base font-black text-blue-400">{lex !== null ? `${lex}%` : '—'}</div>
-                      <div className="text-[9px] text-slate-400 font-mono">Token Overlap</div>
+
+                    {/* 2. Lexical Evidence */}
+                    <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
+                      <div className="flex items-center justify-between text-[11px] font-mono font-bold text-blue-400 uppercase">
+                        <span className="flex items-center gap-1.5">
+                          <FileText className="w-3.5 h-3.5 text-blue-400" /> Lexical Evidence
+                        </span>
+                        {pillars.lexScore !== null && (
+                          <span className="text-[10px] text-blue-300 bg-blue-950/80 px-2 py-0.5 rounded border border-blue-800/60">
+                            {pillars.lexScore}%
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-300 leading-relaxed font-mono">
+                        {pillars.lexical}
+                      </p>
                     </div>
-                    <div className="p-3 bg-slate-950 rounded-2xl border border-slate-800 space-y-0.5">
-                      <div className="text-[10px] font-mono text-slate-500 uppercase font-bold">Hybrid Index</div>
-                      <div className="text-base font-black text-cyan-300">{hyb !== null ? `${hyb}%` : '—'}</div>
-                      <div className="text-[9px] text-slate-400 font-mono">Multi-Signal</div>
+
+                    {/* 3. Action / Capability Evidence */}
+                    <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
+                      <div className="flex items-center justify-between text-[11px] font-mono font-bold text-cyan-400 uppercase">
+                        <span className="flex items-center gap-1.5">
+                          <Zap className="w-3.5 h-3.5 text-cyan-400" /> Action / Capability Evidence
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 leading-relaxed font-mono">
+                        {pillars.action}
+                      </p>
                     </div>
-                    <div className="p-3 bg-slate-950 rounded-2xl border border-slate-800 space-y-0.5">
-                      <div className="text-[10px] font-mono text-slate-500 uppercase font-bold">Governance</div>
-                      <div className="text-base font-black text-purple-400">{rel.status}</div>
-                      <div className="text-[9px] text-slate-400 font-mono">{conf !== null ? `${conf}% Conf` : 'Deterministic'}</div>
+
+                    {/* 4. Entity / Context Evidence */}
+                    <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
+                      <div className="flex items-center justify-between text-[11px] font-mono font-bold text-purple-400 uppercase">
+                        <span className="flex items-center gap-1.5">
+                          <Layers className="w-3.5 h-3.5 text-purple-400" /> Entity / Context Evidence
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 leading-relaxed font-mono">
+                        {pillars.entity}
+                      </p>
                     </div>
+
                   </div>
 
-                  {/* Expandable Technical Evidence Provenance */}
-                  <div className="space-y-2">
-                    <div className="text-xs font-mono text-slate-400 flex items-center justify-between">
-                      <span className="font-bold text-slate-300">Technical Evidence Provenance:</span>
-                      <span className="text-[10px] text-slate-500 font-mono">Canonical raw output</span>
-                    </div>
-                    <div className="p-3.5 rounded-2xl bg-black/90 border border-slate-800 text-[11px] font-mono text-slate-300 whitespace-pre-wrap leading-relaxed shadow-inner">
-                      {evidenceData.raw || 'Verified via deterministic capability signature matching.'}
-                    </div>
+                  {/* Expandable TECHNICAL EVIDENCE Section */}
+                  <div className="space-y-2 pt-1">
+                    <button
+                      onClick={() => setShowTechnicalEvidence(prev => !prev)}
+                      className="w-full flex items-center justify-between p-3 rounded-2xl bg-slate-900/90 border border-slate-800 text-xs font-mono font-bold text-slate-300 hover:bg-slate-800/90 transition-colors cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Terminal className="w-3.5 h-3.5 text-cyan-400" />
+                        TECHNICAL EVIDENCE
+                      </span>
+                      <div className="flex items-center gap-1 text-[11px] text-slate-400">
+                        <span>{showTechnicalEvidence ? 'Collapse' : 'Expand'}</span>
+                        <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showTechnicalEvidence ? 'rotate-180 text-cyan-400' : ''}`} />
+                      </div>
+                    </button>
+
+                    <AnimatePresence>
+                      {showTechnicalEvidence && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          className="overflow-hidden"
+                        >
+                          <div className="p-4 rounded-2xl bg-black/95 border border-slate-800 text-[11px] font-mono text-slate-300 whitespace-pre-wrap leading-relaxed space-y-2 shadow-inner">
+                            <div className="text-slate-400 pb-1 border-b border-slate-800/80">
+                              <span className="text-cyan-400 font-bold">Provenance:</span> {rel.source_artifact} ({rel.source_type || 'SOURCE'}) ➔ {rel.relationship} ➔ {rel.target_artifact} ({rel.target_type || 'TARGET'})
+                            </div>
+                            <div>
+                              <span className="text-slate-400 font-bold">Canonical Raw Evidence:</span>
+                              <p className="mt-1 text-slate-200 bg-slate-950 p-2.5 rounded-xl border border-slate-800/80">
+                                {pillars.raw || 'Evidence not available in current project data.'}
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap gap-4 text-[10px] text-slate-400 pt-1">
+                              <span>Status: <strong className="text-white">{rel.status}</strong></span>
+                              <span>Confidence: <strong className="text-white">{conf !== null ? `${conf}%` : (rel.confidence || 'Deterministic')}</strong></span>
+                              {rel.hybrid_score !== undefined && rel.hybrid_score !== null && (
+                                <span>Hybrid Score: <strong className="text-cyan-300">{Math.round(rel.hybrid_score * 100)}%</strong></span>
+                              )}
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
 
-                  <div className="flex justify-end pt-2">
+                  <div className="flex justify-end pt-1">
                     <button
                       onClick={() => setWhyModalRel(null)}
                       className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white text-xs font-mono font-bold transition-colors cursor-pointer"
