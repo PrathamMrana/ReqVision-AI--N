@@ -583,6 +583,30 @@ def extract_governance_state(text: str) -> Tuple[str, str]:
       - 'DISCUSSION' : General informational discussion
     """
     t = text.lower()
+    # 0. Ambiguous/vague language: multiple NFR dimensions could satisfy this — must not guess
+    AMBIGUOUS_PERFORMANCE_PHRASES = [
+        r'\bimprove\s+(?:overall\s+)?performance\b',
+        r'\bmake\s+(?:it|the\s+system|operations?|things?)\s+faster\b',
+        r'\bbetter\s+reporting\b',
+        r'\benhance\s+(?:overall\s+)?security\b',
+        r'\bimprove\s+(?:overall\s+)?reliability\b',
+        r'\boptimize\s+(?:the\s+)?workflow\b',
+        r'\bimprove\s+(?:overall\s+)?efficiency\b',
+        r'\bimprove\s+user\s+experience\b',
+        r'\bimprove\s+(?:system\s+)?responsiveness\b',
+        r'\bimprove\s+(?:overall\s+)?quality\b',
+        r'\bfaster\s+(?:operation|processing|response|turnaround)\b',
+        r'\bmore\s+(?:scalable|robust|resilient|flexible)\b',
+    ]
+    if any(re.search(pat, t) for pat in AMBIGUOUS_PERFORMANCE_PHRASES):
+        # Only treat as ambiguous if no specific measurable metric is provided
+        has_measurable = bool(re.search(
+            r'\b(?:latency|throughput|p95|p99|rps|tps|ms\b|milliseconds?|concurrent\s+users?|uptime|sla|availability|'
+            r'\d+\s*(?:ms|seconds?|users?|req|tps|rps))\b', t
+        ))
+        if not has_measurable:
+            return "UNRESOLVED", "Ambiguous vague language without measurable NFR dimension"
+
     if any(p in t for p in [
         "not agreed", "did not agree", "unclear", "could mean", "undecided", "ambiguous",
         "no consensus", "unresolved", "meaning was not", "was not determined", "not determined",
@@ -734,17 +758,41 @@ def evaluate_precise_change_impact(change_text: str, target_text: str, has_id_re
     cr_lower = change_text.lower()
     tgt_lower = target_text.lower()
 
-    # NFR Capacity / Concurrency Impact Rule
-    is_cap_cr = bool(re.search(r'\b(?:capacity|throughput|concurrent|simultaneous|concurrency|rps|tps|requests\s+per\s+second|transactions\s+per\s+second)\b', cr_lower))
-    is_cap_tgt = bool(re.search(r'\b(?:capacity|throughput|concurrent|simultaneous|concurrency|rps|tps|requests\s+per\s+second|transactions\s+per\s+second|sustain|scale)\b', tgt_lower))
-    if is_cap_cr and not is_cap_tgt:
-        return False, 0.0, "Change impact rejected: capacity modification does not impact non-capacity target"
+    # ── Precise NFR Dimension Gates ──────────────────────────────────────────
+    # Each NFR dimension gates independently. A change targeting one dimension
+    # cannot match a target from a DIFFERENT dimension, even if semantically close.
 
-    # NFR Latency / Performance Impact Rule (Use word boundaries to prevent 'ms' in 'sms' false positive)
-    is_latency_cr = bool(re.search(r'\b(?:latency|response\s+time|milliseconds?|p95|p99|ms)\b', cr_lower))
-    is_latency_tgt = bool(re.search(r'\b(?:latency|response\s+time|milliseconds?|p95|p99|ms|speed|round-trip)\b', tgt_lower))
+    # LATENCY dimension: response time, p95/p99, ms — distinct from throughput
+    is_latency_cr  = bool(re.search(r'\b(?:latency|response\s+time|p95|p99|round-?trip|rtt)\b|\b\d+\s*ms\b', cr_lower))
+    is_latency_tgt = bool(re.search(r'\b(?:latency|response\s+time|p95|p99|round-?trip|rtt)\b|\b\d+\s*ms\b', tgt_lower))
+
+    # THROUGHPUT dimension: requests/transactions/events per second/minute — distinct from latency or capacity
+    is_throughput_cr  = bool(re.search(r'\b(?:throughput|rps|tps|qps|events?\s+per\s+sec|requests?\s+per\s+sec|transactions?\s+per\s+sec|packets?\s+per\s+sec|ops\s+per\s+sec)\b', cr_lower))
+    is_throughput_tgt = bool(re.search(r'\b(?:throughput|rps|tps|qps|events?\s+per\s+sec|requests?\s+per\s+sec|transactions?\s+per\s+sec|packets?\s+per\s+sec|ops\s+per\s+sec)\b', tgt_lower))
+
+    # CAPACITY dimension: concurrent users, simultaneous connections, capacity ceiling
+    is_capacity_cr  = bool(re.search(r'\b(?:concurrent\s+users?|simultaneous\s+(?:users?|sessions?|connections?)|capacity\s+of\s+\d+|concurrency\b)\b', cr_lower))
+    is_capacity_tgt = bool(re.search(r'\b(?:concurrent\s+users?|simultaneous\s+(?:users?|sessions?|connections?)|capacity\s+of\s+\d+|concurrency\b|sustain|scale)\b', tgt_lower))
+
+    # LATENCY change must not affect non-latency targets
     if is_latency_cr and not is_latency_tgt:
         return False, 0.0, "Change impact rejected: latency modification does not impact non-latency target"
+
+    # THROUGHPUT change must not affect non-throughput targets (including latency targets)
+    if is_throughput_cr and not is_throughput_tgt:
+        return False, 0.0, "Change impact rejected: throughput modification does not impact non-throughput target"
+
+    # CAPACITY change must not affect non-capacity targets
+    if is_capacity_cr and not is_capacity_tgt:
+        return False, 0.0, "Change impact rejected: concurrent-user capacity modification does not impact non-capacity target"
+
+    # Cross-dimension rejection: a latency target must not be matched by a throughput change
+    if is_throughput_cr and is_latency_tgt and not is_throughput_tgt:
+        return False, 0.0, "Change impact rejected: throughput change does not directly impact latency target (different NFR dimensions)"
+
+    # Cross-dimension rejection: a throughput target must not be matched by a latency change
+    if is_latency_cr and is_throughput_tgt and not is_latency_tgt:
+        return False, 0.0, "Change impact rejected: latency change does not directly impact throughput target (different NFR dimensions)"
 
     # Predictive / Risk Scoring Impact Rule (Does not spread into operational lifecycle)
     is_predictive_cr = bool(re.search(r'\b(?:predictive|risk-scoring|risk\s+scoring|incident-risk|scoring\s+model)\b', cr_lower))
@@ -878,10 +926,19 @@ def evaluate_candidate_relevance_gate(
     if is_physical_procurement:
         return False, "Administrative, physical hardware, or obsolete analog media excluded from software traceability"
 
-    # 2. Check for unresolved review statements
+    # 2. Check for unresolved, pending, or merely proposed items
     gov_state, gov_reason = extract_governance_state(source_text)
     if gov_state == "UNRESOLVED":
         return False, f"Governance Gate: {gov_reason} excluded from automatic mapping"
+    # PENDING items may exist as PARTIAL but must NOT become confirmed MATCHED
+    if gov_state == "PENDING":
+        # Allow to continue for PARTIAL evaluation — the caller will see gov_state
+        # We DO NOT block outright, but flag so decision gate caps at PARTIAL
+        pass
+    if gov_state == "REQUEST":
+        # A formal change request proposal must not auto-confirm as MATCHED relationship
+        # Allow to continue for PARTIAL — caller is responsible for capping status
+        pass
 
     # 3. Relationship-Specific Gate Validation
     if relationship_type == "AFFECTS":

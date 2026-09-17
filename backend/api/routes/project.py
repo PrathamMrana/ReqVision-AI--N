@@ -224,4 +224,6 @@ def verify_project_traceability():
         result = analyze_project_documents_traceability(documents)
         return jsonify(result), 200
     except Exception as e:
+        import traceback
+        logger.error(f"TRACEABILITY CRASH — full traceback:\n{traceback.format_exc()}")
         return jsonify({"error": f"Traceability analysis error: {str(e)}", "success": False}), 500

@@ -52,13 +52,22 @@ EXCLUSIVE_PAIRS = [
     (r'\brequired\b|\bmandatory\b', r'\boptional\b|\bvoluntary\b', 'Required/Mandatory vs Optional'),
 ]
 
-# Common engineering measurement dimensions
+# Common engineering measurement dimensions — each is a SEPARATE dimension
 DIMENSION_KEYWORDS = {
-    'users': {'users', 'user', 'concurrent', 'simultaneous', 'clients', 'sessions', 'subscribers', 'riders', 'members', 'patients'},
-    'latency': {'ms', 'millisecond', 'milliseconds', 'seconds', 'second', 'sec', 'response time', 'latency', 'duration', 'timeout'},
+    'throughput': {'rps', 'tps', 'qps', 'ops', 'events/sec', 'events per second',
+                   'requests per second', 'transactions per second', 'packets per second',
+                   'checkouts per minute', 'per second', '/sec', '/s'},
+    'latency': {'ms', 'millisecond', 'milliseconds', 'response time', 'latency',
+                'p95', 'p99', 'rtt', 'round-trip', 'round trip', 'timeout', 'duration',
+                'seconds', 'second', 'sec'},
     'availability': {'uptime', 'availability', 'sla', '%', 'percent'},
-    'capacity': {'books', 'seats', 'items', 'records', 'vehicles', 'limit', 'quota', 'max', 'maximum'},
-    'attempts': {'attempts', 'retries', 'failed logins', 'tries', 'threshold'}
+    'concurrency': {'concurrent', 'simultaneous', 'parallel users', 'parallel sessions',
+                    'concurrent users', 'concurrent connections', 'concurrent sessions'},
+    'capacity': {'books', 'seats', 'items', 'records', 'vehicles', 'limit',
+                 'quota', 'max', 'maximum', 'capacity'},
+    'attempts': {'attempts', 'retries', 'failed logins', 'tries', 'threshold'},
+    'users': {'users', 'user', 'clients', 'sessions', 'subscribers',
+              'riders', 'members', 'patients'},
 }
 
 
@@ -145,9 +154,17 @@ def has_negation(text: str) -> bool:
 
 
 def _detect_dimension(context: str, unit: str) -> str:
-    """Maps extracted context and unit to a canonical measurement dimension."""
+    """Maps extracted context and unit to a canonical measurement dimension.
+    Uses substring matching to handle multi-word keywords like 'per second'."""
     combined = f"{context} {unit}".lower()
+    # Throughput dimension check first — 'per second' in context strongly signals throughput
+    # and must be distinguished from latency (milliseconds/seconds as response time)
+    throughput_kws = DIMENSION_KEYWORDS.get('throughput', set())
+    if any(kw in combined for kw in throughput_kws):
+        return 'throughput'
     for dim, kw_set in DIMENSION_KEYWORDS.items():
+        if dim == 'throughput':
+            continue  # already checked above
         if any(kw in combined for kw in kw_set):
             return dim
     return unit if unit else 'quantity'
