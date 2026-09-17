@@ -8,19 +8,20 @@ import {
   Maximize2, Minimize2, RefreshCw, Copy, CheckCheck, ListFilter,
   Workflow, ArrowUpRight, Crosshair, Printer, ArrowRightCircle,
   FileCheck2, ShieldCheck, CheckCircle, Radio, Sparkle, SlidersHorizontal,
-  Binary, ChevronUp, CheckCheck as DoubleCheck
+  Binary, ChevronUp, CheckCheck as DoubleCheck, ArrowDownRight,
+  TrendingUp, Layers2, ArrowLeftRight
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 // Circular SVG Progress Gauge for the 5-Second Executive Health Score
-function HealthGauge({ score, grade, size = 96, strokeWidth = 7 }) {
+function HealthGauge({ score, grade, size = 104, strokeWidth = 8 }) {
   const radius = (size / 2) - strokeWidth - 2;
   const circumference = 2 * Math.PI * radius;
   const safeScore = Math.min(100, Math.max(0, score || 0));
   const strokeDashoffset = circumference - (safeScore / 100) * circumference;
   
   const strokeColor = safeScore >= 85 ? '#10B981' : safeScore >= 70 ? '#06B6D4' : safeScore >= 50 ? '#F59E0B' : '#F43F5E';
-  const glowColor = safeScore >= 85 ? 'rgba(16, 185, 129, 0.5)' : safeScore >= 70 ? 'rgba(6, 182, 212, 0.5)' : safeScore >= 50 ? 'rgba(245, 158, 11, 0.5)' : 'rgba(244, 63, 94, 0.5)';
+  const glowColor = safeScore >= 85 ? 'rgba(16, 185, 129, 0.6)' : safeScore >= 70 ? 'rgba(6, 182, 212, 0.6)' : safeScore >= 50 ? 'rgba(245, 158, 11, 0.6)' : 'rgba(244, 63, 94, 0.6)';
 
   return (
     <div className="relative flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
@@ -44,14 +45,14 @@ function HealthGauge({ score, grade, size = 96, strokeWidth = 7 }) {
           strokeLinecap="round"
           fill="transparent"
           style={{
-            filter: `drop-shadow(0 0 10px ${glowColor})`,
+            filter: `drop-shadow(0 0 12px ${glowColor})`,
             transition: 'stroke-dashoffset 1.2s cubic-bezier(0.16, 1, 0.3, 1)'
           }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-2xl font-black text-white tracking-tight">{safeScore}</span>
-        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Grade {grade}</span>
+        <span className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-none">{safeScore}</span>
+        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 mt-1">Grade {grade}</span>
       </div>
     </div>
   );
@@ -108,9 +109,6 @@ export default function ProjectTraceabilityDashboard({ result }) {
   const [selectedGraphNode, setSelectedGraphNode] = useState(null);
   const [graphLayerFilter, setGraphLayerFilter] = useState('All');
   const [graphSearchQuery, setGraphSearchQuery] = useState('');
-
-  // Overview Tier Selection Filter
-  const [selectedTierFilter, setSelectedTierFilter] = useState('All');
 
   // Backend Payload Data
   const summary = result.summary || {};
@@ -312,13 +310,10 @@ export default function ProjectTraceabilityDashboard({ result }) {
   const chainStats = useMemo(() => {
     const complete = chains.filter(c => c.overall_status === 'MATCHED').length;
     const partial = chains.filter(c => c.overall_status === 'PARTIAL').length;
-    const withTest = chains.filter(c => Boolean(c.test_case)).length;
     return {
       total: chains.length,
       complete,
-      partial,
-      withTest,
-      completenessRate: chains.length ? Math.round((complete / chains.length) * 100) : 0
+      partial
     };
   }, [chains]);
 
@@ -404,14 +399,14 @@ export default function ProjectTraceabilityDashboard({ result }) {
             <div className="flex items-center gap-5 mt-3">
               <HealthGauge score={healthScore.overall_score} grade={healthScore.grade} />
               
-              <div className="space-y-1.5 flex-1 min-w-0">
-                <div className="text-sm sm:text-base font-bold text-white tracking-tight truncate">
+              <div className="space-y-2 flex-1 min-w-0">
+                <div className="text-sm sm:text-base font-bold text-white tracking-tight leading-tight">
                   {healthScore.overall_score >= 80 ? 'Optimal Architecture Stability' : 'Specification Drift Detected'}
                 </div>
-                <div className="text-[11px] text-slate-400 font-mono line-clamp-2 leading-relaxed">
-                  Composite rating calculated across multi-signal traceability, verification coverage & conflict stability.
+                <div className="text-[11px] text-slate-400 font-mono leading-relaxed">
+                  Composite multi-signal index across traceability, test verification & conflict cleanliness.
                 </div>
-                <div className="pt-1 flex items-center gap-2">
+                <div className="flex items-center gap-2 pt-0.5">
                   <span className="text-[10px] font-mono text-cyan-300 bg-cyan-950/70 px-2.5 py-0.5 rounded-md border border-cyan-800/40">
                     Traceability: {summary.coverage_percentage || 0}%
                   </span>
@@ -532,46 +527,48 @@ export default function ProjectTraceabilityDashboard({ result }) {
 
         </div>
 
-        {/* ── COMMAND CENTER NAVIGATION TABS ─────────────────────────────────── */}
-        <div className="p-1.5 rounded-2xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] flex items-center gap-1.5 overflow-x-auto scrollbar-none shadow-xl">
-          {[
-            { id: 'overview', label: 'Intelligence Overview & Map', count: null, icon: Compass },
-            { id: 'matrix', label: 'Smart Matrix', count: filteredMatrix.length, icon: BarChart3 },
-            { id: 'graph', label: 'Knowledge Graph', count: graph.nodes.length, icon: Network },
-            { id: 'chains', label: 'End-to-End Chains', count: chains.length, icon: Link2 },
-            { id: 'impact', label: 'Change Impact', count: changeImpactSummary.active_change_impacts, icon: GitPullRequest },
-            { id: 'quality', label: 'Test & Quality Center', count: requirementQuality.length, icon: Cpu }
-          ].map(tab => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2.5 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer relative ${
-                  isActive 
-                    ? 'bg-gradient-to-r from-cyan-500/20 via-sky-500/15 to-indigo-500/20 text-cyan-300 border border-cyan-500/50 shadow-[0_0_25px_rgba(6,182,212,0.25)]' 
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04] border border-transparent'
-                }`}
-              >
-                <Icon className={`w-4 h-4 ${isActive ? 'text-cyan-400' : 'text-slate-500'}`} />
-                <span>{tab.label}</span>
-                {tab.count !== null && (
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-                    isActive ? 'bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 shadow-sm' : 'bg-slate-800/90 text-slate-400 border border-slate-700/60'
-                  }`}>
-                    {tab.count}
-                  </span>
-                )}
-                {isActive && (
-                  <motion.div
-                    layoutId="activeTabIndicator"
-                    className="absolute -bottom-1 left-4 right-4 h-0.5 bg-gradient-to-r from-cyan-500 to-sky-400 rounded-full shadow-[0_0_8px_rgba(6,182,212,0.8)]"
-                  />
-                )}
-              </button>
-            );
-          })}
+        {/* ── COMMAND CENTER NAVIGATION TABS (NON-CLIPPED, FULLY RESPONSIVE) ──── */}
+        <div className="w-full overflow-x-auto scrollbar-thin p-1.5 rounded-2xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] shadow-xl">
+          <div className="flex items-center gap-2 min-w-max px-1">
+            {[
+              { id: 'overview', label: 'Intelligence Overview & Map', count: null, icon: Compass },
+              { id: 'matrix', label: 'Smart Matrix', count: filteredMatrix.length, icon: BarChart3 },
+              { id: 'graph', label: 'Knowledge Graph', count: graph.nodes.length, icon: Network },
+              { id: 'chains', label: 'End-to-End Chains', count: chains.length, icon: Link2 },
+              { id: 'impact', label: 'Change Impact', count: changeImpactSummary.active_change_impacts, icon: GitPullRequest },
+              { id: 'quality', label: 'Test & Quality Center', count: requirementQuality.length, icon: Cpu }
+            ].map(tab => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center gap-2.5 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer relative ${
+                    isActive 
+                      ? 'bg-gradient-to-r from-cyan-500/25 via-sky-500/20 to-indigo-500/25 text-cyan-300 border border-cyan-500/50 shadow-[0_0_25px_rgba(6,182,212,0.25)]' 
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.05] border border-transparent'
+                  }`}
+                >
+                  <Icon className={`w-4 h-4 ${isActive ? 'text-cyan-400' : 'text-slate-500'}`} />
+                  <span>{tab.label}</span>
+                  {tab.count !== null && (
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                      isActive ? 'bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 shadow-sm' : 'bg-slate-800/90 text-slate-400 border border-slate-700/60'
+                    }`}>
+                      {tab.count}
+                    </span>
+                  )}
+                  {isActive && (
+                    <motion.div
+                      layoutId="activeTabIndicator"
+                      className="absolute -bottom-1 left-4 right-4 h-0.5 bg-gradient-to-r from-cyan-400 to-sky-300 rounded-full shadow-[0_0_10px_rgba(6,182,212,0.9)]"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* ── TAB 1: INTELLIGENCE OVERVIEW & MAP ─────────────────────────────── */}
@@ -1264,7 +1261,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
 
               <div className="flex items-center gap-3">
                 <span className="text-xs font-mono text-emerald-400 bg-emerald-950/60 px-3 py-1 rounded-full border border-emerald-800/50 font-bold">
-                  {chainStats.complete} / {chainStats.total} 100% Complete Pipelines
+                  {chainStats.complete} / {chainStats.total} Complete 5-Hop Pipelines
                 </span>
               </div>
             </div>
@@ -1306,9 +1303,9 @@ export default function ProjectTraceabilityDashboard({ result }) {
                           <ArrowRight className="w-3.5 h-3.5 text-slate-600 hidden md:block group-hover:text-blue-400 transition-colors" />
                         </div>
                         {chain.brd ? (
-                          <div onClick={() => openArtifactDrawer(chain.brd.artifact_id || chain.brd.id)} className="font-mono text-xs font-bold text-blue-300 cursor-pointer hover:underline flex items-center gap-1.5">
+                          <div onClick={() => openArtifactDrawer(chain.brd.id || chain.brd.artifact_id)} className="font-mono text-xs font-bold text-blue-300 cursor-pointer hover:underline flex items-center gap-1.5">
                             <CheckCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                            <span className="truncate">{chain.brd.artifact_id || chain.brd.id}</span>
+                            <span className="truncate">{chain.brd.id || chain.brd.artifact_id}</span>
                           </div>
                         ) : (
                           <div className="text-xs text-slate-600 font-mono italic">Unmapped</div>
@@ -1323,9 +1320,9 @@ export default function ProjectTraceabilityDashboard({ result }) {
                           <ArrowRight className="w-3.5 h-3.5 text-slate-600 hidden md:block group-hover:text-sky-400 transition-colors" />
                         </div>
                         {chain.srs ? (
-                          <div onClick={() => openArtifactDrawer(chain.srs.artifact_id || chain.srs.id)} className="font-mono text-xs font-bold text-sky-300 cursor-pointer hover:underline flex items-center gap-1.5">
+                          <div onClick={() => openArtifactDrawer(chain.srs.id || chain.srs.artifact_id)} className="font-mono text-xs font-bold text-sky-300 cursor-pointer hover:underline flex items-center gap-1.5">
                             <CheckCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                            <span className="truncate">{chain.srs.artifact_id || chain.srs.id}</span>
+                            <span className="truncate">{chain.srs.id || chain.srs.artifact_id}</span>
                           </div>
                         ) : (
                           <div className="text-xs text-slate-600 font-mono italic">Unmapped</div>
@@ -1340,9 +1337,9 @@ export default function ProjectTraceabilityDashboard({ result }) {
                           <ArrowRight className="w-3.5 h-3.5 text-slate-600 hidden md:block group-hover:text-cyan-400 transition-colors" />
                         </div>
                         {chain.frd ? (
-                          <div onClick={() => openArtifactDrawer(chain.frd.artifact_id || chain.frd.id)} className="font-mono text-xs font-bold text-cyan-300 cursor-pointer hover:underline flex items-center gap-1.5">
+                          <div onClick={() => openArtifactDrawer(chain.frd.id || chain.frd.artifact_id)} className="font-mono text-xs font-bold text-cyan-300 cursor-pointer hover:underline flex items-center gap-1.5">
                             <CheckCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                            <span className="truncate">{chain.frd.artifact_id || chain.frd.id}</span>
+                            <span className="truncate">{chain.frd.id || chain.frd.artifact_id}</span>
                           </div>
                         ) : (
                           <div className="text-xs text-amber-500 font-mono font-bold flex items-center gap-1">
@@ -1359,9 +1356,9 @@ export default function ProjectTraceabilityDashboard({ result }) {
                           <ArrowRight className="w-3.5 h-3.5 text-slate-600 hidden md:block group-hover:text-purple-400 transition-colors" />
                         </div>
                         {chain.user_story ? (
-                          <div onClick={() => openArtifactDrawer(chain.user_story.artifact_id || chain.user_story.id)} className="font-mono text-xs font-bold text-purple-300 cursor-pointer hover:underline flex items-center gap-1.5">
+                          <div onClick={() => openArtifactDrawer(chain.user_story.id || chain.user_story.artifact_id)} className="font-mono text-xs font-bold text-purple-300 cursor-pointer hover:underline flex items-center gap-1.5">
                             <CheckCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                            <span className="truncate">{chain.user_story.artifact_id || chain.user_story.id}</span>
+                            <span className="truncate">{chain.user_story.id || chain.user_story.artifact_id}</span>
                           </div>
                         ) : (
                           <div className="text-xs text-slate-600 font-mono italic">Unmapped</div>
@@ -1376,9 +1373,9 @@ export default function ProjectTraceabilityDashboard({ result }) {
                           <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                         </div>
                         {chain.test_case ? (
-                          <div onClick={() => openArtifactDrawer(chain.test_case.artifact_id || chain.test_case.id)} className="font-mono text-xs font-bold text-emerald-300 cursor-pointer hover:underline flex items-center gap-1.5">
+                          <div onClick={() => openArtifactDrawer(chain.test_case.id || chain.test_case.artifact_id)} className="font-mono text-xs font-bold text-emerald-300 cursor-pointer hover:underline flex items-center gap-1.5">
                             <CheckCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                            <span className="truncate">{chain.test_case.artifact_id || chain.test_case.id}</span>
+                            <span className="truncate">{chain.test_case.id || chain.test_case.artifact_id}</span>
                           </div>
                         ) : (
                           <div className="text-xs text-rose-500 font-mono font-bold flex items-center gap-1">
@@ -1396,20 +1393,25 @@ export default function ProjectTraceabilityDashboard({ result }) {
           </div>
         )}
 
-        {/* ── TAB 5: CHANGE IMPACT CENTER ───────────────────────────────────── */}
+        {/* ── TAB 5: CHANGE IMPACT CENTER (ACCURATE & HIGH-IMPACT VISUAL) ─────── */}
         {activeTab === 'impact' && (
           <div className="space-y-6">
             <div className="p-6 rounded-3xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] shadow-2xl space-y-6">
-              <div className="flex flex-wrap justify-between items-center gap-4">
+              
+              {/* Header Cockpit */}
+              <div className="flex flex-wrap justify-between items-center gap-4 border-b border-slate-800/80 pb-5">
                 <div>
-                  <h2 className="text-base font-black text-white flex items-center gap-2.5">
+                  <h2 className="text-lg font-black text-white flex items-center gap-2.5">
                     <GitPullRequest className="w-5 h-5 text-amber-400" /> Change Impact & Blast Radius Intelligence
                   </h2>
-                  <p className="text-xs text-slate-400 mt-1">Direct impact target localization and architectural blast radius modeling for proposed CRs</p>
+                  <p className="text-xs text-slate-400 mt-1">Direct impact target localization and architectural blast radius modeling for proposed engineering changes</p>
                 </div>
-                <span className="px-3.5 py-1.5 rounded-full bg-amber-500/15 text-amber-300 font-mono text-xs font-bold border border-amber-500/40 shadow-sm">
-                  {changeImpactSummary.active_change_impacts} Active Change Impacts
-                </span>
+                <div className="flex items-center gap-3">
+                  <span className="px-3.5 py-1.5 rounded-full bg-amber-500/20 text-amber-300 font-mono text-xs font-bold border border-amber-500/40 shadow-sm flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    {crImpacts.length} Active Change Impacts
+                  </span>
+                </div>
               </div>
 
               {crImpacts.length === 0 ? (
@@ -1417,39 +1419,86 @@ export default function ProjectTraceabilityDashboard({ result }) {
                   No Change Requests present in uploaded dataset.
                 </div>
               ) : (
-                <div className="space-y-4">
-                  {crImpacts.map((cr, idx) => (
-                    <div key={idx} className="p-6 rounded-3xl bg-[#070B14] border border-slate-800/90 space-y-4 shadow-xl hover:border-amber-500/40 transition-colors">
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
-                        <div className="flex items-center gap-2.5">
-                          <span className="font-mono font-bold text-sm text-amber-400 bg-amber-950/70 px-3 py-1 rounded-full border border-amber-800/40">
-                            {cr.change_request_id || cr.source_artifact}
-                          </span>
-                          <ArrowRight className="w-4 h-4 text-slate-500" />
-                          <span className="px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 text-xs font-mono font-bold border border-rose-500/30 flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span>
-                            Direct Impact Target: {cr.target_artifact}
-                          </span>
-                        </div>
-                        <span className="text-xs font-mono text-slate-400 bg-slate-900 px-3 py-0.5 rounded-md border border-slate-800">
-                          Category: Direct Software Impact
-                        </span>
-                      </div>
+                <div className="grid grid-cols-1 gap-5">
+                  {crImpacts.map((cr, idx) => {
+                    // Safe property extraction from backend cr_impacts dictionary
+                    const crId = cr.cr_id || cr.change_request_id || cr.source_artifact || `CR-${idx + 1}`;
+                    const crText = cr.cr_text || cr.change_text || cr.source_text || cr.text || 'Proposed specification modification.';
+                    const targetId = cr.affected_req_id || cr.target_artifact || cr.target_id || cr.primary_target || '—';
+                    const targetDoc = cr.affected_doc || cr.target_document || 'SRS';
+                    const evidence = cr.evidence || cr.impact_reason || 'Direct change impact detected on system requirement constraint.';
+                    const status = cr.status || 'MATCHED';
+                    const similarity = cr.similarity !== undefined && cr.similarity !== null ? Math.round(cr.similarity * 100) : null;
 
-                      <div className="text-xs text-slate-300 font-mono bg-slate-950 p-4 rounded-2xl border border-slate-800 leading-relaxed shadow-inner">
-                        <div className="text-[10px] uppercase font-bold text-slate-500 mb-1">Proposed Engineering Delta</div>
-                        {cr.change_text || cr.source_text}
-                      </div>
+                    return (
+                      <div 
+                        key={idx} 
+                        className="p-6 rounded-3xl bg-[#070B14] border border-amber-500/30 hover:border-amber-500/60 transition-all space-y-4 shadow-xl hover:shadow-[0_8px_32px_rgba(245,158,11,0.15)] relative overflow-hidden group"
+                      >
+                        <div className="absolute top-0 right-0 w-72 h-24 bg-amber-500/5 blur-2xl pointer-events-none" />
 
-                      <div className="flex items-start gap-2.5 text-xs font-mono text-slate-300 bg-amber-950/20 p-3.5 rounded-xl border border-amber-500/30">
-                        <Sparkles className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                        <div>
-                          <span className="text-amber-300 font-bold">Forensic Blast Radius Evidence: </span> 
-                          {cr.impact_reason || cr.evidence}
+                        {/* Top Bar: CR ID ➔ Target Requirement ID */}
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
+                          <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-black text-sm text-amber-300 bg-amber-950/80 px-3.5 py-1 rounded-xl border border-amber-500/40 shadow-sm">
+                                {crId}
+                              </span>
+                              <span className="text-[11px] font-mono text-slate-500">{cr.cr_doc || 'Change Proposal'}</span>
+                            </div>
+
+                            <ArrowRight className="w-4 h-4 text-amber-400 shrink-0 group-hover:translate-x-1 transition-transform" />
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => openArtifactDrawer(targetId)}
+                                className="font-mono font-bold text-xs text-rose-300 bg-rose-950/80 hover:bg-rose-900/90 px-3.5 py-1 rounded-xl border border-rose-500/40 shadow-sm flex items-center gap-1.5 cursor-pointer hover:underline transition-colors"
+                              >
+                                <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span>
+                                Direct Impact: {targetId}
+                              </button>
+                              <span className="text-[11px] font-mono text-slate-500">{targetDoc}</span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3">
+                            {similarity !== null && (
+                              <span className="text-xs font-mono text-slate-400 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800">
+                                Impact Score: <strong className="text-cyan-400">{similarity}%</strong>
+                              </span>
+                            )}
+                            <span className="px-3 py-1 rounded-full bg-rose-500/15 text-rose-400 font-mono text-xs font-bold border border-rose-500/30">
+                              Direct Software Impact
+                            </span>
+                          </div>
                         </div>
+
+                        {/* Proposed Engineering Delta Statement */}
+                        <div className="space-y-1.5">
+                          <div className="text-[10px] uppercase font-mono font-bold tracking-wider text-slate-400 flex items-center gap-1.5">
+                            <GitPullRequest className="w-3.5 h-3.5 text-amber-400" /> Proposed Engineering Delta Specification
+                          </div>
+                          <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800/90 text-slate-200 font-mono text-xs leading-relaxed shadow-inner">
+                            {crText}
+                          </div>
+                        </div>
+
+                        {/* Forensic Blast Radius Evidence Banner */}
+                        <div className="p-4 rounded-2xl bg-amber-950/20 border border-amber-500/30 flex items-start gap-3 text-xs font-mono leading-relaxed shadow-sm">
+                          <Sparkles className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 animate-pulse" />
+                          <div className="space-y-1 flex-1">
+                            <div className="font-bold text-amber-300 uppercase tracking-wide text-[10px]">
+                              Deterministic Blast Radius Provenance
+                            </div>
+                            <div className="text-slate-200 text-xs">
+                              {evidence}
+                            </div>
+                          </div>
+                        </div>
+
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1462,50 +1511,59 @@ export default function ProjectTraceabilityDashboard({ result }) {
             
             {/* Wing A: Behavioral Test Intelligence */}
             <div className="p-6 rounded-3xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] shadow-2xl space-y-6">
-              <div className="flex justify-between items-center border-b border-slate-800/80 pb-3">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-400" /> Behavioral Test Coverage Suite
-                </h3>
-                <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-mono text-xs font-bold border border-emerald-500/40 shadow-sm">
+              <div className="flex justify-between items-center border-b border-slate-800/80 pb-4">
+                <div>
+                  <h3 className="text-base font-black text-white flex items-center gap-2.5">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-400" /> Behavioral Test Coverage Suite
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-0.5">Automated verification of operational user stories by QA suites</p>
+                </div>
+                <span className="px-3.5 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono text-xs font-bold border border-emerald-500/40 shadow-sm">
                   {testIntelligence.verification_rate} Verified
                 </span>
               </div>
 
-              {/* 3 Large Telemetry Cockpit Cards */}
+              {/* 3 High-Impact Telemetry Cockpit Cards */}
               <div className="grid grid-cols-3 gap-3 text-center">
-                <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
-                  <div className="text-2xl font-black text-white">{testIntelligence.total_test_cases}</div>
-                  <div className="text-[10px] text-slate-400 font-mono mt-1 uppercase font-bold">Total Tests</div>
+                <div className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800/90 space-y-1">
+                  <div className="text-2xl sm:text-3xl font-black text-white">{testIntelligence.total_test_cases}</div>
+                  <div className="text-[10px] text-slate-400 font-mono uppercase font-bold">Total Tests</div>
                 </div>
-                <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
-                  <div className="text-2xl font-black text-emerald-400">{testIntelligence.mapped_test_cases}</div>
-                  <div className="text-[10px] text-slate-400 font-mono mt-1 uppercase font-bold">Verified Links</div>
+                <div className="p-4 rounded-2xl bg-slate-950/90 border border-emerald-500/30 space-y-1">
+                  <div className="text-2xl sm:text-3xl font-black text-emerald-400">{testIntelligence.mapped_test_cases}</div>
+                  <div className="text-[10px] text-emerald-400/80 font-mono uppercase font-bold">Verified Links</div>
                 </div>
-                <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
-                  <div className="text-2xl font-black text-rose-400">{testIntelligence.test_gaps?.length || 0}</div>
-                  <div className="text-[10px] text-slate-400 font-mono mt-1 uppercase font-bold">QA Gaps</div>
+                <div className="p-4 rounded-2xl bg-slate-950/90 border border-rose-500/30 space-y-1">
+                  <div className="text-2xl sm:text-3xl font-black text-rose-400">{testIntelligence.test_gaps?.length || 0}</div>
+                  <div className="text-[10px] text-rose-400/80 font-mono uppercase font-bold">QA Gaps</div>
                 </div>
               </div>
 
               <div className="space-y-3">
                 <div className="text-xs font-mono text-slate-400 flex items-center justify-between">
                   <span>Unverified User Story Audit:</span>
-                  <span className="text-rose-400">{testIntelligence.test_gaps?.length || 0} gaps detected</span>
+                  <span className="text-rose-400 font-bold">{testIntelligence.test_gaps?.length || 0} gap(s) detected</span>
                 </div>
                 {testIntelligence.test_gaps?.length === 0 ? (
                   <div className="p-8 text-center rounded-2xl bg-emerald-950/20 border border-emerald-500/40 text-emerald-400 text-xs font-mono space-y-2">
                     <ShieldCheck className="w-8 h-8 text-emerald-400 mx-auto" />
-                    <div className="font-bold">All User Stories Fully Verified!</div>
+                    <div className="font-bold text-sm">All User Stories Fully Verified!</div>
                     <div className="text-[11px] text-slate-400">100% behavioral verification fidelity across all user stories and test suites.</div>
                   </div>
                 ) : (
                   testIntelligence.test_gaps?.map((gap, gIdx) => (
-                    <div key={gIdx} className="p-4 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-between text-xs hover:border-rose-500/40 transition-colors">
-                      <div className="space-y-1 max-w-sm">
-                        <span className="font-mono text-cyan-400 font-bold">{gap.story_id}</span>
-                        <div className="text-slate-300 truncate">{gap.story_text}</div>
+                    <div key={gIdx} className="p-4 rounded-2xl bg-slate-950 border border-slate-800/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs hover:border-rose-500/40 transition-colors shadow-sm">
+                      <div className="space-y-1.5 flex-1 min-w-0">
+                        <button 
+                          onClick={() => openArtifactDrawer(gap.story_id)}
+                          className="font-mono text-cyan-400 font-bold hover:underline cursor-pointer flex items-center gap-1.5"
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+                          {gap.story_id}
+                        </button>
+                        <div className="text-slate-200 text-xs leading-relaxed">{gap.story_text}</div>
                       </div>
-                      <span className="text-rose-400 font-mono text-[10px] font-bold px-3 py-1 rounded-full bg-rose-950 border border-rose-800 whitespace-nowrap">
+                      <span className="text-rose-400 font-mono text-[10px] font-bold px-3 py-1 rounded-full bg-rose-950 border border-rose-800 whitespace-nowrap self-start sm:self-center">
                         MISSING TEST
                       </span>
                     </div>
@@ -1514,13 +1572,16 @@ export default function ProjectTraceabilityDashboard({ result }) {
               </div>
             </div>
 
-            {/* Wing B: Requirement Quality Auditor */}
+            {/* Wing B: Requirement Quality Auditor (Non-clipped cards) */}
             <div className="p-6 rounded-3xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] shadow-2xl space-y-6">
-              <div className="flex justify-between items-center border-b border-slate-800/80 pb-3">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Cpu className="w-5 h-5 text-purple-400" /> Requirement Quality & Clarity Auditor
-                </h3>
-                <span className="text-xs font-mono text-slate-400 bg-slate-900 px-3 py-1 rounded-full border border-slate-800">
+              <div className="flex justify-between items-center border-b border-slate-800/80 pb-4">
+                <div>
+                  <h3 className="text-base font-black text-white flex items-center gap-2.5">
+                    <Cpu className="w-5 h-5 text-purple-400" /> Requirement Quality & Clarity Auditor
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-0.5">Static heuristic detection of subjective phrasing and structural ambiguities</p>
+                </div>
+                <span className="text-xs font-mono text-purple-300 bg-purple-950/60 px-3 py-1 rounded-full border border-purple-800/50 font-bold">
                   {requirementQuality.length} items flagged
                 </span>
               </div>
@@ -1530,19 +1591,25 @@ export default function ProjectTraceabilityDashboard({ result }) {
                   All requirements meet measurable engineering clarity standards.
                 </div>
               ) : (
-                <div className="space-y-3.5 max-h-[380px] overflow-y-auto pr-1">
+                <div className="space-y-3.5 max-h-[440px] overflow-y-auto pr-1.5 pt-1">
                   {requirementQuality.map((item, qIdx) => (
-                    <div key={qIdx} className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2.5 shadow-sm hover:border-purple-500/40 transition-colors">
+                    <div key={qIdx} className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800/90 space-y-2.5 shadow-sm hover:border-purple-500/40 transition-colors">
                       <div className="flex items-center justify-between">
-                        <span className="font-mono font-bold text-xs text-purple-300">{item.artifact_id}</span>
-                        <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                        <button
+                          onClick={() => openArtifactDrawer(item.artifact_id)}
+                          className="font-mono font-bold text-xs text-purple-300 hover:underline cursor-pointer flex items-center gap-1.5"
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-purple-400"></span>
+                          {item.artifact_id}
+                        </button>
+                        <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold">
                           {item.quality_status}
                         </span>
                       </div>
-                      <div className="text-xs text-slate-300 line-clamp-2 leading-relaxed">{item.text}</div>
+                      <div className="text-xs text-slate-200 leading-relaxed">{item.text}</div>
                       <div className="space-y-1.5 pt-1">
                         {item.findings?.map((find, fIdx) => (
-                          <div key={fIdx} className="text-[11px] font-mono text-amber-300/90 flex items-center gap-1.5 bg-amber-950/20 p-2 rounded-lg border border-amber-800/30">
+                          <div key={fIdx} className="text-[11px] font-mono text-amber-300 flex items-center gap-1.5 bg-amber-950/20 p-2 rounded-xl border border-amber-800/40">
                             <span>⚠</span> {find}
                           </div>
                         ))}
@@ -1812,23 +1879,23 @@ export default function ProjectTraceabilityDashboard({ result }) {
                 <div className="grid grid-cols-5 gap-2 text-xs font-mono">
                   <div className="p-2 bg-white border border-slate-200 rounded">
                     <div className="text-[10px] text-slate-500">1. BRD</div>
-                    <div className="font-bold">{chain.brd?.artifact_id || chain.brd?.id || '—'}</div>
+                    <div className="font-bold">{chain.brd?.id || chain.brd?.artifact_id || '—'}</div>
                   </div>
                   <div className="p-2 bg-white border border-slate-200 rounded">
                     <div className="text-[10px] text-slate-500">2. SRS</div>
-                    <div className="font-bold">{chain.srs?.artifact_id || chain.srs?.id || '—'}</div>
+                    <div className="font-bold">{chain.srs?.id || chain.srs?.artifact_id || '—'}</div>
                   </div>
                   <div className="p-2 bg-white border border-slate-200 rounded">
                     <div className="text-[10px] text-slate-500">3. FRD</div>
-                    <div className="font-bold">{chain.frd?.artifact_id || chain.frd?.id || '—'}</div>
+                    <div className="font-bold">{chain.frd?.id || chain.frd?.artifact_id || '—'}</div>
                   </div>
                   <div className="p-2 bg-white border border-slate-200 rounded">
                     <div className="text-[10px] text-slate-500">4. USER STORY</div>
-                    <div className="font-bold">{chain.user_story?.artifact_id || chain.user_story?.id || '—'}</div>
+                    <div className="font-bold">{chain.user_story?.id || chain.user_story?.artifact_id || '—'}</div>
                   </div>
                   <div className="p-2 bg-white border border-slate-200 rounded">
                     <div className="text-[10px] text-slate-500">5. TEST CASE</div>
-                    <div className="font-bold">{chain.test_case?.artifact_id || chain.test_case?.id || '—'}</div>
+                    <div className="font-bold">{chain.test_case?.id || chain.test_case?.artifact_id || '—'}</div>
                   </div>
                 </div>
               </div>
@@ -1872,11 +1939,11 @@ export default function ProjectTraceabilityDashboard({ result }) {
               {crImpacts.map((cr, cIdx) => (
                 <div key={cIdx} className="p-3 border border-slate-300 rounded bg-slate-50 space-y-1">
                   <div className="flex justify-between font-mono text-xs font-bold">
-                    <span className="text-amber-800">{cr.change_request_id || cr.source_artifact}</span>
-                    <span className="text-slate-700">Direct Impact Target: {cr.target_artifact}</span>
+                    <span className="text-amber-800">{cr.cr_id || cr.change_request_id || cr.source_artifact}</span>
+                    <span className="text-slate-700">Direct Impact Target: {cr.affected_req_id || cr.target_artifact}</span>
                   </div>
-                  <div className="text-xs text-slate-800 font-mono">{cr.change_text || cr.source_text}</div>
-                  <div className="text-xs text-slate-600 font-mono">Evidence: {cr.impact_reason || cr.evidence}</div>
+                  <div className="text-xs text-slate-800 font-mono">{cr.cr_text || cr.change_text || cr.source_text}</div>
+                  <div className="text-xs text-slate-600 font-mono">Evidence: {cr.evidence || cr.impact_reason}</div>
                 </div>
               ))}
             </div>
