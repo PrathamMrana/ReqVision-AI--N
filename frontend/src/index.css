@@ -117,33 +117,33 @@
     height: auto !important;
   }
 
-  /* CRITICAL: Browsers will truncate PDFs to 1 page if any overflow is hidden */
+  /* Browser print page setup */
+  @page {
+    size: letter portrait;
+    margin: 12mm 15mm;
+  }
+
+  /* CRITICAL: Browsers will truncate PDFs if overflow is hidden */
   html, body, #root, .min-h-screen {
     overflow: visible !important;
     overflow-x: visible !important;
     overflow-y: visible !important;
     height: auto !important;
     min-height: auto !important;
-    background-color: #05050A !important; 
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
-  /* Ensure text doesn't turn white on white paper */
-  body {
-    color: #E0E2EC !important;
-  }
-
-  /* Prevent page breaks inside cards */
-  .glass-card, .dashboard-card, tr {
+  /* Prevent page breaks inside critical report items */
+  .print-avoid-break, tr, .dossier-card {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
   }
-  
-  /* Preserve background for glass cards */
-  .glass-card {
-    background-color: #131522 !important;
-    border: 1px solid #292D47 !important;
-    color: #F2F3F7 !important;
+
+  .print-page-break {
+    page-break-before: always !important;
+    break-before: page !important;
   }
 }

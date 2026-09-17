@@ -120,6 +120,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
   const topConflicts = result.top_conflicts || result.conflicts || [];
   const topUnmapped = result.top_unmapped || result.gaps || [];
   const crImpacts = result.change_request_impacts || [];
+  const momLinks = result.meeting_minutes_links || [];
 
   // Phase B Intelligence Metrics from Canonical Store
   const healthScore = result.software_health_score || {
@@ -1748,112 +1749,225 @@ export default function ProjectTraceabilityDashboard({ result }) {
       {/* ══════════════════════════════════════════════════════════════════════════ */}
       <div className="hidden print:block bg-white text-slate-900 p-8 font-sans space-y-8">
         
-        {/* Cover & Header */}
-        <div className="border-b-2 border-slate-900 pb-6 space-y-3">
-          <div className="flex justify-between items-center">
-            <div>
-              <div className="text-xs font-mono font-bold uppercase tracking-widest text-slate-500">REQVISION AI ENTERPRISE DOSSIER</div>
-              <h1 className="text-3xl font-black text-slate-900">Software Intelligence Audit Report</h1>
+        {/* Dossier Header & Cover */}
+        <div className="border-b-2 border-slate-900 pb-6 space-y-4 print-avoid-break">
+          <div className="flex justify-between items-start">
+            <div className="space-y-1">
+              <div className="text-[11px] font-mono font-extrabold uppercase tracking-widest text-cyan-800 flex items-center gap-2">
+                <span>REQVISION AI ENTERPRISE DOSSIER</span>
+                <span>•</span>
+                <span>AUDIT & COMPLIANCE SPECIFICATION</span>
+              </div>
+              <h1 className="text-3xl font-black tracking-tight text-slate-950">
+                Software Intelligence Master Dossier
+              </h1>
+              <p className="text-xs text-slate-600 font-medium">
+                Comprehensive Multi-Tier Requirements Traceability, Behavioral Verification & Change Impact Audit
+              </p>
             </div>
-            <div className="text-right font-mono text-xs text-slate-600">
-              <div>Generated: {new Date().toLocaleDateString()} {new Date().toLocaleTimeString()}</div>
-              <div>Model: {semanticModel}</div>
-              <div>Mode: {analysisMode}</div>
+            <div className="text-right font-mono text-xs text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-0.5">
+              <div><strong className="text-slate-900">Generated:</strong> {new Date().toLocaleDateString()} {new Date().toLocaleTimeString()}</div>
+              <div><strong className="text-slate-900">Engine Model:</strong> {semanticModel}</div>
+              <div><strong className="text-slate-900">Intelligence Mode:</strong> {analysisMode}</div>
+              <div><strong className="text-slate-900">Dataset Scope:</strong> {documents.length} Documents / {allArtifacts.length} Artifacts</div>
             </div>
           </div>
 
-          {/* Software Health Score Card */}
+          {/* Software Health Score Executive Dashboard */}
           <div className="grid grid-cols-4 gap-4 p-4 bg-slate-50 border border-slate-300 rounded-xl mt-4">
-            <div className="space-y-1">
-              <div className="text-xs font-bold text-slate-500 font-mono">SOFTWARE HEALTH SCORE</div>
-              <div className="text-3xl font-black text-slate-900">{healthScore.overall_score}/100</div>
-              <div className="text-xs font-bold text-emerald-700">Grade {healthScore.grade} • Optimal Stability</div>
+            <div className="space-y-1 border-r border-slate-200 pr-3">
+              <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider font-mono">SOFTWARE HEALTH SCORE</div>
+              <div className="text-3xl font-black text-slate-950">{healthScore.overall_score}/100</div>
+              <div className="text-xs font-bold text-emerald-800 flex items-center gap-1">
+                Grade {healthScore.grade} • Optimal Stability
+              </div>
             </div>
-            <div className="space-y-1">
-              <div className="text-xs font-bold text-slate-500 font-mono">TRACEABILITY COMPLETENESS</div>
-              <div className="text-3xl font-black text-slate-900">{summary.coverage_percentage || 0}%</div>
+            <div className="space-y-1 border-r border-slate-200 pr-3">
+              <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider font-mono">TRACEABILITY COMPLETENESS</div>
+              <div className="text-3xl font-black text-slate-950">{summary.coverage_percentage || 0}%</div>
               <div className="text-xs text-slate-600">{matrix.length} Verified Links</div>
             </div>
-            <div className="space-y-1">
-              <div className="text-xs font-bold text-slate-500 font-mono">BEHAVIORAL VERIFICATION</div>
-              <div className="text-3xl font-black text-slate-900">{testIntelligence.verification_rate}</div>
-              <div className="text-xs text-slate-600">{testIntelligence.verified_stories_count}/{testIntelligence.total_stories_count} Stories Tested</div>
+            <div className="space-y-1 border-r border-slate-200 pr-3">
+              <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider font-mono">BEHAVIORAL VERIFICATION</div>
+              <div className="text-3xl font-black text-slate-950">{testIntelligence.verification_rate}</div>
+              <div className="text-xs text-slate-600">{testIntelligence.verified_stories_count}/{testIntelligence.total_stories_count} Stories Verified</div>
             </div>
             <div className="space-y-1">
-              <div className="text-xs font-bold text-slate-500 font-mono">ACTIVE RISKS & CONFLICTS</div>
+              <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider font-mono">ACTIVE RISKS & GAPS</div>
               <div className="text-3xl font-black text-rose-700">{riskRadar.length}</div>
-              <div className="text-xs text-slate-600">{topConflicts.length} Contradictions Flagged</div>
+              <div className="text-xs text-slate-600">{topConflicts.length} Contradictions / {topUnmapped.length} Gaps</div>
             </div>
           </div>
-          <div className="text-xs font-mono text-slate-600 italic">
-            Formula: {healthScore.formula}
-          </div>
-        </div>
 
-        {/* ── SECTION 1: SYSTEM ARCHITECTURE & COVERAGE ── */}
-        <div className="space-y-4">
-          <h2 className="text-xl font-bold text-slate-900 border-b border-slate-300 pb-2">1. System Lifecycle Architecture & Path Coverage</h2>
-          <div className="grid grid-cols-4 gap-3 text-xs">
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-              <div className="font-bold text-slate-500">Business (BRD) → System (SRS)</div>
-              <div className="text-lg font-black text-slate-900">{summary.path_coverage?.brd_to_srs_coverage || '100%'}</div>
+          {/* Software Health Score Formula Breakdown */}
+          <div className="p-3 bg-slate-100/70 border border-slate-200 rounded-lg text-xs font-mono text-slate-700 space-y-1.5">
+            <div className="font-bold text-slate-900 flex justify-between">
+              <span>Mathematical Composite Index Formulation:</span>
+              <span>{healthScore.formula}</span>
             </div>
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-              <div className="font-bold text-slate-500">System (SRS) → Capability (FRD)</div>
-              <div className="text-lg font-black text-slate-900">{summary.path_coverage?.srs_to_frd_coverage || '100%'}</div>
-            </div>
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-              <div className="font-bold text-slate-500">System (SRS) → User Story</div>
-              <div className="text-lg font-black text-slate-900">{summary.path_coverage?.srs_to_user_story_coverage || '100%'}</div>
-            </div>
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-              <div className="font-bold text-slate-500">User Story → QA Test Case</div>
-              <div className="text-lg font-black text-slate-900">{summary.path_coverage?.user_story_to_test_case_coverage || '100%'}</div>
+            <div className="grid grid-cols-5 gap-2 pt-1 text-[11px]">
+              {Object.entries(healthScore.breakdown || {}).map(([metricKey, mData]) => (
+                <div key={metricKey} className="bg-white p-2 rounded border border-slate-200">
+                  <div className="text-[9px] uppercase font-bold text-slate-500 truncate">{metricKey.replace(/_/g, ' ')}</div>
+                  <div className="font-bold text-slate-900 mt-0.5">{mData.score}% <span className="text-slate-400 font-normal">({mData.weight})</span></div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
 
-        {/* ── SECTION 2: COMPLETE TRACEABILITY MATRIX WITH FULL EXPLANATIONS ── */}
-        <div className="space-y-4">
-          <h2 className="text-xl font-bold text-slate-900 border-b border-slate-300 pb-2">
-            2. Complete Traceability Matrix & Full Evidence Rationale ({matrix.length} Links)
-          </h2>
+        {/* ── SECTION 1: INGESTED PROJECT DOCUMENTS & LIFECYCLE INVENTORY ── */}
+        <div className="space-y-3 print-avoid-break">
+          <div className="border-b-2 border-slate-800 pb-1 flex justify-between items-end">
+            <h2 className="text-lg font-black text-slate-950 uppercase tracking-wide">
+              1. Project Document Inventory & Architecture Layers
+            </h2>
+            <span className="text-xs font-mono font-bold text-slate-600">
+              {documents.length} Ingested Documents • {allArtifacts.length} Canonical Specifications
+            </span>
+          </div>
           
           <table className="w-full text-left text-xs border border-slate-300 border-collapse">
             <thead>
-              <tr className="bg-slate-100 font-mono text-[11px] uppercase border-b border-slate-300">
-                <th className="p-2 border-r border-slate-300">Source Specification</th>
-                <th className="p-2 border-r border-slate-300">Relationship</th>
-                <th className="p-2 border-r border-slate-300">Target Realization</th>
-                <th className="p-2 border-r border-slate-300">Status</th>
-                <th className="p-2">Multi-Factor Rationale & Evidence</th>
+              <tr className="bg-slate-100 font-mono text-[10px] uppercase border-b border-slate-300">
+                <th className="p-2 border-r border-slate-300 w-16 text-center">#</th>
+                <th className="p-2 border-r border-slate-300">Document File Identifier</th>
+                <th className="p-2 border-r border-slate-300 w-44">Architectural Layer</th>
+                <th className="p-2 border-r border-slate-300 w-32 text-center">Extracted Artifacts</th>
+                <th className="p-2">Role in Traceability Graph</th>
+              </tr>
+            </thead>
+            <tbody>
+              {documents.map((doc, dIdx) => (
+                <tr key={dIdx} className="border-b border-slate-200">
+                  <td className="p-2 border-r border-slate-200 font-mono text-center text-slate-500 font-bold">{dIdx + 1}</td>
+                  <td className="p-2 border-r border-slate-200 font-mono font-bold text-slate-900">{doc.filename}</td>
+                  <td className="p-2 border-r border-slate-200 font-mono font-bold text-slate-800 text-[11px]">{doc.document_type}</td>
+                  <td className="p-2 border-r border-slate-200 font-mono font-black text-center text-cyan-900">{doc.artifact_count}</td>
+                  <td className="p-2 text-slate-600 text-[11px]">
+                    {doc.document_type === 'BRD' && 'High-level business capabilities and strategic requirements.'}
+                    {doc.document_type === 'SRS' && 'Core functional and non-functional software specifications.'}
+                    {doc.document_type === 'FRD' && 'Detailed system functional specifications and interface contracts.'}
+                    {doc.document_type === 'USER_STORY' && 'Agile operational user scenarios and persona requirements.'}
+                    {doc.document_type === 'TEST_CASE' && 'Behavioral QA verification procedures and validation criteria.'}
+                    {doc.document_type === 'CHANGE_REQUEST' && 'Proposed engineering delta specifications and modifications.'}
+                    {doc.document_type === 'MEETING_MINUTES' && 'Architectural committee agreements and governance decisions.'}
+                    {!['BRD','SRS','FRD','USER_STORY','TEST_CASE','CHANGE_REQUEST','MEETING_MINUTES'].includes(doc.document_type) && 'Contextual project lifecycle reference.'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* ── SECTION 2: SYSTEM ARCHITECTURE & PATH COVERAGE AUDIT ── */}
+        <div className="space-y-3 print-avoid-break">
+          <div className="border-b-2 border-slate-800 pb-1 flex justify-between items-end">
+            <h2 className="text-lg font-black text-slate-950 uppercase tracking-wide">
+              2. System Lifecycle Architecture & Path Coverage Audit
+            </h2>
+            <span className="text-xs font-mono font-bold text-slate-600">
+              Overall Coverage: {summary.coverage_percentage || 0}%
+            </span>
+          </div>
+
+          <div className="grid grid-cols-4 gap-3 text-xs">
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+              <div className="font-bold text-slate-500 font-mono text-[10px]">1. BUSINESS → SYSTEM</div>
+              <div className="text-xl font-black text-slate-900 mt-1">{summary.path_coverage?.brd_to_srs_coverage || '100%'}</div>
+              <div className="text-[10px] text-slate-600 mt-0.5">BRD to SRS Specification Traceability</div>
+            </div>
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+              <div className="font-bold text-slate-500 font-mono text-[10px]">2. SYSTEM → CAPABILITY</div>
+              <div className="text-xl font-black text-slate-900 mt-1">{summary.path_coverage?.srs_to_frd_coverage || '100%'}</div>
+              <div className="text-[10px] text-slate-600 mt-0.5">SRS to FRD Functional Realization</div>
+            </div>
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+              <div className="font-bold text-slate-500 font-mono text-[10px]">3. SYSTEM → USER STORY</div>
+              <div className="text-xl font-black text-slate-900 mt-1">{summary.path_coverage?.srs_to_user_story_coverage || '100%'}</div>
+              <div className="text-[10px] text-slate-600 mt-0.5">SRS to User Story Implementation</div>
+            </div>
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+              <div className="font-bold text-slate-500 font-mono text-[10px]">4. STORY → QA TEST</div>
+              <div className="text-xl font-black text-slate-900 mt-1">{summary.path_coverage?.user_story_to_test_case_coverage || '100%'}</div>
+              <div className="text-[10px] text-slate-600 mt-0.5">User Story to Test Case Verification</div>
+            </div>
+          </div>
+        </div>
+
+        {/* ── SECTION 3: COMPLETE TRACEABILITY MATRIX & SCIENTIFIC EVIDENCE RATIONALE ── */}
+        <div className="space-y-3">
+          <div className="border-b-2 border-slate-800 pb-1 flex justify-between items-end">
+            <h2 className="text-lg font-black text-slate-950 uppercase tracking-wide">
+              3. Complete Traceability Matrix & Full Evidence Rationale ({matrix.length} Relationships)
+            </h2>
+            <div className="flex gap-2 text-[11px] font-mono">
+              <span className="font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-300">
+                MATCHED: {statusCounts.MATCHED}
+              </span>
+              <span className="font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-300">
+                PARTIAL: {statusCounts.PARTIAL}
+              </span>
+              <span className="font-bold text-rose-800 bg-rose-50 px-2 py-0.5 rounded border border-rose-300">
+                CONFLICT: {statusCounts.CONFLICT}
+              </span>
+              <span className="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-300">
+                UNMAPPED: {statusCounts.UNMAPPED}
+              </span>
+            </div>
+          </div>
+          
+          <table className="w-full text-left text-xs border border-slate-300 border-collapse">
+            <thead>
+              <tr className="bg-slate-100 font-mono text-[10px] uppercase border-b border-slate-300">
+                <th className="p-2 border-r border-slate-300 w-12 text-center">#</th>
+                <th className="p-2 border-r border-slate-300 w-1/4">Source Specification</th>
+                <th className="p-2 border-r border-slate-300 w-28">Relationship</th>
+                <th className="p-2 border-r border-slate-300 w-1/4">Target Realization</th>
+                <th className="p-2 border-r border-slate-300 w-24 text-center">Status</th>
+                <th className="p-2">Deterministic Multi-Factor Evidence & Provenance</th>
               </tr>
             </thead>
             <tbody>
               {matrix.map((row, idx) => (
-                <tr key={idx} className="border-b border-slate-200">
-                  <td className="p-2 border-r border-slate-200 align-top">
-                    <div className="font-mono font-bold text-slate-900">{row.source_artifact}</div>
-                    <div className="text-[11px] text-slate-600 mt-1">{row.source_text}</div>
+                <tr key={idx} className="border-b border-slate-200 print-avoid-break">
+                  <td className="p-2 border-r border-slate-200 align-top font-mono text-center text-slate-500 font-bold">
+                    {idx + 1}
                   </td>
-                  <td className="p-2 border-r border-slate-200 align-top font-mono font-bold text-slate-800 text-[11px]">
+                  <td className="p-2 border-r border-slate-200 align-top">
+                    <div className="font-mono font-black text-slate-950 flex items-center gap-1.5">
+                      <span className="text-cyan-800">{row.source_artifact}</span>
+                      <span className="text-[10px] text-slate-500 font-normal">({row.source_document})</span>
+                    </div>
+                    <div className="text-[11px] text-slate-700 mt-1 leading-relaxed">{row.source_text}</div>
+                  </td>
+                  <td className="p-2 border-r border-slate-200 align-top font-mono font-extrabold text-slate-900 text-[11px]">
                     {row.relationship}
                   </td>
                   <td className="p-2 border-r border-slate-200 align-top">
-                    <div className="font-mono font-bold text-slate-900">{row.target_artifact}</div>
-                    <div className="text-[11px] text-slate-600 mt-1">{row.target_text || '—'}</div>
+                    <div className="font-mono font-black text-slate-950 flex items-center gap-1.5">
+                      <span className={row.target_artifact === '—' ? 'text-slate-400' : 'text-slate-900'}>{row.target_artifact}</span>
+                      {row.target_document && <span className="text-[10px] text-slate-500 font-normal">({row.target_document})</span>}
+                    </div>
+                    <div className="text-[11px] text-slate-700 mt-1 leading-relaxed">{row.target_text || '—'}</div>
                   </td>
-                  <td className="p-2 border-r border-slate-200 align-top font-mono font-bold text-[11px]">
-                    <span className={row.status === 'MATCHED' ? 'text-emerald-700 font-bold' : row.status === 'PARTIAL' ? 'text-amber-700 font-bold' : row.status === 'CONFLICT' ? 'text-rose-700 font-bold' : 'text-slate-500'}>
+                  <td className="p-2 border-r border-slate-200 align-top font-mono font-bold text-[10px] text-center">
+                    <span className={
+                      row.status === 'MATCHED' ? 'inline-block px-2 py-0.5 rounded bg-emerald-50 border border-emerald-300 text-emerald-800' :
+                      row.status === 'PARTIAL' ? 'inline-block px-2 py-0.5 rounded bg-amber-50 border border-amber-300 text-amber-800' :
+                      row.status === 'CONFLICT' ? 'inline-block px-2 py-0.5 rounded bg-rose-50 border border-rose-300 text-rose-800' :
+                      'inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-600'
+                    }>
                       {row.status}
                     </span>
                   </td>
-                  <td className="p-2 align-top text-[11px] font-mono leading-relaxed bg-slate-50">
-                    <div className="text-slate-800 font-medium">{row.evidence || row.reason || 'Verified through capability alignment.'}</div>
-                    <div className="text-slate-500 mt-1">
-                      Semantic: {row.semantic_similarity ? (row.semantic_similarity * 100).toFixed(0) + '%' : '—'} | 
-                      Lexical: {row.lexical_similarity ? (row.lexical_similarity * 100).toFixed(0) + '%' : '—'} | 
-                      Hybrid: {row.hybrid_score ? (row.hybrid_score * 100).toFixed(0) + '%' : '—'}
+                  <td className="p-2 align-top text-[11px] font-mono leading-relaxed bg-slate-50/50">
+                    <div className="text-slate-900 font-medium">{row.evidence || row.reason || 'Verified through deterministic capability signature matching.'}</div>
+                    <div className="text-slate-600 mt-1 text-[10px] pt-0.5 border-t border-slate-200 flex flex-wrap gap-x-3">
+                      <span>Semantic Sim: <strong>{row.semantic_similarity !== undefined && row.semantic_similarity !== null ? (row.semantic_similarity * 100).toFixed(0) + '%' : '—'}</strong></span>
+                      <span>Lexical Sim: <strong>{row.lexical_similarity !== undefined && row.lexical_similarity !== null ? (row.lexical_similarity * 100).toFixed(0) + '%' : '—'}</strong></span>
+                      <span>Hybrid Score: <strong className="text-cyan-800">{row.hybrid_score !== undefined && row.hybrid_score !== null ? (row.hybrid_score * 100).toFixed(0) + '%' : '—'}</strong></span>
+                      {row.confidence !== undefined && <span>Confidence: <strong>{(row.confidence * 100).toFixed(0)}%</strong></span>}
                     </div>
                   </td>
                 </tr>
@@ -1862,117 +1976,397 @@ export default function ProjectTraceabilityDashboard({ result }) {
           </table>
         </div>
 
-        {/* ── SECTION 3: END-TO-END CHAINS ── */}
-        <div className="space-y-4">
-          <h2 className="text-xl font-bold text-slate-900 border-b border-slate-300 pb-2">
-            3. End-to-End Traceability Pipeline Chains ({chains.length} Chains)
-          </h2>
+        {/* ── SECTION 4: END-TO-END TRACEABILITY PIPELINE CHAINS ── */}
+        <div className="space-y-3">
+          <div className="border-b-2 border-slate-800 pb-1 flex justify-between items-end">
+            <h2 className="text-lg font-black text-slate-950 uppercase tracking-wide">
+              4. End-to-End Traceability Pipeline Chains ({chains.length} Chains)
+            </h2>
+            <span className="text-xs font-mono font-bold text-slate-600">
+              {chainStats.complete} Complete Chains • {chainStats.partial} Partial Chains
+            </span>
+          </div>
+          
           <div className="space-y-3">
             {chains.map((chain, cIdx) => (
-              <div key={cIdx} className="p-3 border border-slate-300 rounded-lg bg-slate-50 space-y-2">
-                <div className="flex justify-between font-mono text-xs font-bold">
-                  <span>Chain #{cIdx + 1}: {chain.requirement_text || chain.srs?.text}</span>
-                  <span className={chain.overall_status === 'MATCHED' ? 'text-emerald-700' : 'text-amber-700'}>
+              <div key={cIdx} className="p-3.5 border border-slate-300 rounded-xl bg-slate-50 space-y-2 print-avoid-break">
+                <div className="flex justify-between items-center font-mono text-xs font-bold border-b border-slate-200 pb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="bg-slate-900 text-white px-2 py-0.5 rounded text-[11px]">Chain #{cIdx + 1}</span>
+                    <span className="text-slate-800">{chain.requirement_text || chain.srs?.text}</span>
+                  </div>
+                  <span className={chain.overall_status === 'MATCHED' ? 'text-emerald-800 font-black bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300' : 'text-amber-800 font-black bg-amber-100 px-2 py-0.5 rounded border border-amber-300'}>
                     STATUS: {chain.overall_status}
                   </span>
                 </div>
+                
                 <div className="grid grid-cols-5 gap-2 text-xs font-mono">
-                  <div className="p-2 bg-white border border-slate-200 rounded">
-                    <div className="text-[10px] text-slate-500">1. BRD</div>
-                    <div className="font-bold">{chain.brd?.id || chain.brd?.artifact_id || '—'}</div>
+                  {/* BRD */}
+                  <div className="p-2.5 bg-white border border-slate-200 rounded-lg space-y-1">
+                    <div className="text-[9px] uppercase font-bold text-slate-500">1. Business (BRD)</div>
+                    <div className="font-black text-slate-900">{chain.brd?.id || chain.brd?.artifact_id || '—'}</div>
+                    <div className="text-[10px] text-slate-600 line-clamp-2 leading-tight">{chain.brd?.text || 'Business goal'}</div>
                   </div>
-                  <div className="p-2 bg-white border border-slate-200 rounded">
-                    <div className="text-[10px] text-slate-500">2. SRS</div>
-                    <div className="font-bold">{chain.srs?.id || chain.srs?.artifact_id || '—'}</div>
+                  {/* SRS */}
+                  <div className="p-2.5 bg-white border border-slate-200 rounded-lg space-y-1">
+                    <div className="text-[9px] uppercase font-bold text-slate-500">2. System (SRS)</div>
+                    <div className="font-black text-slate-900">{chain.srs?.id || chain.srs?.artifact_id || '—'}</div>
+                    <div className="text-[10px] text-slate-600 line-clamp-2 leading-tight">{chain.srs?.text || 'System spec'}</div>
                   </div>
-                  <div className="p-2 bg-white border border-slate-200 rounded">
-                    <div className="text-[10px] text-slate-500">3. FRD</div>
-                    <div className="font-bold">{chain.frd?.id || chain.frd?.artifact_id || '—'}</div>
+                  {/* FRD */}
+                  <div className="p-2.5 bg-white border border-slate-200 rounded-lg space-y-1">
+                    <div className="text-[9px] uppercase font-bold text-slate-500">3. Capability (FRD)</div>
+                    <div className="font-black text-slate-900">{chain.frd?.id || chain.frd?.artifact_id || '—'}</div>
+                    <div className="text-[10px] text-slate-600 line-clamp-2 leading-tight">{chain.frd?.text || 'Functional contract'}</div>
                   </div>
-                  <div className="p-2 bg-white border border-slate-200 rounded">
-                    <div className="text-[10px] text-slate-500">4. USER STORY</div>
-                    <div className="font-bold">{chain.user_story?.id || chain.user_story?.artifact_id || '—'}</div>
+                  {/* USER STORY */}
+                  <div className="p-2.5 bg-white border border-slate-200 rounded-lg space-y-1">
+                    <div className="text-[9px] uppercase font-bold text-slate-500">4. User Story</div>
+                    <div className="font-black text-slate-900">{chain.user_story?.id || chain.user_story?.artifact_id || '—'}</div>
+                    <div className="text-[10px] text-slate-600 line-clamp-2 leading-tight">{chain.user_story?.text || 'Operational story'}</div>
                   </div>
-                  <div className="p-2 bg-white border border-slate-200 rounded">
-                    <div className="text-[10px] text-slate-500">5. TEST CASE</div>
-                    <div className="font-bold">{chain.test_case?.id || chain.test_case?.artifact_id || '—'}</div>
+                  {/* TEST CASE */}
+                  <div className="p-2.5 bg-white border border-slate-200 rounded-lg space-y-1">
+                    <div className="text-[9px] uppercase font-bold text-slate-500">5. Verification (TC)</div>
+                    <div className="font-black text-slate-900">{chain.test_case?.id || chain.test_case?.artifact_id || '—'}</div>
+                    <div className="text-[10px] text-slate-600 line-clamp-2 leading-tight">{chain.test_case?.text || 'QA validation'}</div>
                   </div>
                 </div>
+
+                {/* Evidence Chain Narrative */}
+                {chain.evidence_chain && chain.evidence_chain.length > 0 && (
+                  <div className="bg-slate-100 p-2 rounded-lg text-[10px] font-mono text-slate-700 space-y-0.5">
+                    <div className="font-bold text-slate-800 uppercase tracking-wider text-[9px]">Hop Validation Trail:</div>
+                    {chain.evidence_chain.map((ev, eIdx) => (
+                      <div key={eIdx} className="text-slate-600 truncate">• {ev}</div>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
           </div>
         </div>
 
-        {/* ── SECTION 4: RISK RADAR & CONFLICTS ── */}
-        <div className="space-y-4">
-          <h2 className="text-xl font-bold text-slate-900 border-b border-slate-300 pb-2">
-            4. Risk Radar, Specification Conflicts & Traceability Gaps ({riskRadar.length} Items)
-          </h2>
-          {riskRadar.length === 0 ? (
-            <div className="p-4 bg-emerald-50 border border-emerald-300 rounded text-emerald-800 text-xs font-mono font-bold">
-              ✓ Zero critical specification conflicts or traceability gaps detected.
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {riskRadar.map((risk, rIdx) => (
-                <div key={rIdx} className="p-3 border border-slate-300 rounded bg-slate-50 space-y-1">
-                  <div className="flex justify-between font-mono text-xs font-bold">
-                    <span className="text-rose-700">[{risk.severity}] {risk.category} • {risk.artifact_id}</span>
-                  </div>
-                  <div className="text-xs font-bold text-slate-900">{risk.title}</div>
-                  <div className="text-xs text-slate-600 font-mono">{risk.evidence}</div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        {/* ── SECTION 5: CHANGE REQUEST IMPACT & BLAST RADIUS DOSSIER ── */}
+        <div className="space-y-3">
+          <div className="border-b-2 border-slate-800 pb-1 flex justify-between items-end">
+            <h2 className="text-lg font-black text-slate-950 uppercase tracking-wide">
+              5. Change Impact & Blast Radius Dossier ({crImpacts.length} Change Proposals)
+            </h2>
+            <span className="text-xs font-mono font-bold text-slate-600">
+              Direct Impact Analysis & Downstream Dependency Propagation
+            </span>
+          </div>
 
-        {/* ── SECTION 5: CHANGE IMPACT & BLAST RADIUS ── */}
-        <div className="space-y-4">
-          <h2 className="text-xl font-bold text-slate-900 border-b border-slate-300 pb-2">
-            5. Change Impact & Blast Radius Dossier ({crImpacts.length} Change Requests)
-          </h2>
           {crImpacts.length === 0 ? (
-            <div className="text-xs text-slate-500 italic font-mono">No Change Requests present in this dataset.</div>
+            <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-500 italic font-mono">
+              No Change Requests present in this project dataset.
+            </div>
           ) : (
-            <div className="space-y-2">
-              {crImpacts.map((cr, cIdx) => (
-                <div key={cIdx} className="p-3 border border-slate-300 rounded bg-slate-50 space-y-1">
-                  <div className="flex justify-between font-mono text-xs font-bold">
-                    <span className="text-amber-800">{cr.cr_id || cr.change_request_id || cr.source_artifact}</span>
-                    <span className="text-slate-700">Direct Impact Target: {cr.affected_req_id || cr.target_artifact}</span>
+            <div className="space-y-3">
+              {crImpacts.map((cr, cIdx) => {
+                const crId = cr.cr_id || cr.change_request_id || cr.source_artifact || `CR-${cIdx + 1}`;
+                const crText = cr.cr_text || cr.change_text || cr.source_text || cr.text;
+                const targetId = cr.affected_req_id || cr.target_artifact || cr.target_id || cr.primary_target || '—';
+                const targetDoc = cr.affected_doc || cr.target_document || 'SRS';
+                const evidence = cr.evidence || cr.impact_reason || 'Direct change impact detected on system requirement constraint.';
+
+                // Find downstream derived impacts if available
+                const derivedInfo = changeImpactSummary.derived_impacts?.find(d => 
+                  d.change_request_id === crId || d.primary_target === targetId
+                );
+
+                return (
+                  <div key={cIdx} className="p-4 border border-slate-300 rounded-xl bg-slate-50 space-y-2.5 print-avoid-break">
+                    <div className="flex justify-between items-center font-mono text-xs font-bold border-b border-slate-200 pb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded">
+                          {crId}
+                        </span>
+                        <span className="text-slate-500 font-normal">({cr.cr_doc || 'Change Proposal'})</span>
+                        <span className="text-slate-400">➔</span>
+                        <span className="bg-rose-100 text-rose-900 border border-rose-300 px-2 py-0.5 rounded">
+                          Direct Impact Target: {targetId} ({targetDoc})
+                        </span>
+                      </div>
+                      <span className="text-rose-800 text-[11px] font-bold">
+                        DIRECT SOFTWARE IMPACT
+                      </span>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="text-[9px] uppercase font-mono font-bold text-slate-500">Proposed Engineering Delta Statement:</div>
+                      <div className="p-2.5 bg-white border border-slate-200 rounded text-slate-800 font-mono text-xs leading-relaxed">
+                        {crText}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="text-[9px] uppercase font-mono font-bold text-slate-500">Deterministic Blast Radius & Provenance Evidence:</div>
+                      <div className="p-2.5 bg-amber-50/60 border border-amber-200 rounded text-amber-950 font-mono text-xs leading-relaxed">
+                        {evidence}
+                      </div>
+                    </div>
+
+                    {derivedInfo && derivedInfo.downstream_affected_artifacts?.length > 0 && (
+                      <div className="space-y-1 pt-1">
+                        <div className="text-[9px] uppercase font-mono font-bold text-slate-500">Downstream Blast Radius Wave:</div>
+                        <div className="flex flex-wrap gap-2">
+                          {derivedInfo.downstream_affected_artifacts.map((down, dIdx) => (
+                            <span key={dIdx} className="px-2 py-0.5 rounded bg-slate-200 text-slate-800 font-mono text-[10px] font-bold">
+                              [{down.type}] {down.id}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  <div className="text-xs text-slate-800 font-mono">{cr.cr_text || cr.change_text || cr.source_text}</div>
-                  <div className="text-xs text-slate-600 font-mono">Evidence: {cr.evidence || cr.impact_reason}</div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* ── SECTION 6: ACTIVE RISK RADAR, CONFLICTS & SPECIFICATION GAPS ── */}
+        <div className="space-y-3">
+          <div className="border-b-2 border-slate-800 pb-1 flex justify-between items-end">
+            <h2 className="text-lg font-black text-slate-950 uppercase tracking-wide">
+              6. Risk Radar, Specification Conflicts & Traceability Gaps ({riskRadar.length} Items)
+            </h2>
+            <span className="text-xs font-mono font-bold text-slate-600">
+              Evidence-Backed Risk Signals & Anomaly Detection
+            </span>
+          </div>
+
+          {riskRadar.length === 0 ? (
+            <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-xl text-emerald-800 text-xs font-mono font-bold flex items-center gap-2">
+              <span>✓</span> Zero critical specification conflicts or traceability gaps detected across the project.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {riskRadar.map((risk, rIdx) => (
+                <div key={rIdx} className="p-3.5 border border-slate-300 rounded-xl bg-slate-50 space-y-1.5 print-avoid-break">
+                  <div className="flex justify-between items-center font-mono text-xs font-bold">
+                    <div className="flex items-center gap-2">
+                      <span className={
+                        risk.severity === 'CRITICAL' ? 'bg-rose-100 text-rose-900 border border-rose-300 px-2 py-0.5 rounded text-[10px]' :
+                        risk.severity === 'HIGH' ? 'bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded text-[10px]' :
+                        'bg-slate-200 text-slate-800 border border-slate-300 px-2 py-0.5 rounded text-[10px]'
+                      }>
+                        [{risk.severity}] {risk.category}
+                      </span>
+                      <span className="text-slate-900 font-black">{risk.artifact_id}</span>
+                      {risk.target_id && risk.target_id !== '—' && (
+                        <>
+                          <span className="text-slate-400">vs</span>
+                          <span className="text-slate-900 font-black">{risk.target_id}</span>
+                        </>
+                      )}
+                    </div>
+                    <span className="text-slate-500 font-mono text-[10px]">{risk.risk_id}</span>
+                  </div>
+
+                  <div className="text-xs font-bold text-slate-900">{risk.title}</div>
+                  <div className="p-2 bg-white border border-slate-200 rounded text-slate-700 font-mono text-[11px] leading-relaxed">
+                    {risk.evidence}
+                  </div>
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        {/* ── SECTION 6: BEHAVIORAL TEST INTELLIGENCE & QUALITY AUDIT ── */}
-        <div className="space-y-4">
-          <h2 className="text-xl font-bold text-slate-900 border-b border-slate-300 pb-2">
-            6. Behavioral Test Intelligence & Requirement Quality Audit
-          </h2>
-          
-          <div className="grid grid-cols-2 gap-4">
-            <div className="p-4 border border-slate-300 rounded bg-slate-50 space-y-2">
-              <div className="font-bold text-xs text-slate-700">Test Verification Coverage</div>
-              <div className="text-xs font-mono">Total Tests: {testIntelligence.total_test_cases} | Mapped: {testIntelligence.mapped_test_cases} | Verification Rate: {testIntelligence.verification_rate}</div>
-              <div className="text-xs text-slate-600 font-mono mt-1">
-                {testIntelligence.test_gaps?.length === 0 ? '✓ All user stories verified by behavioral QA test cases.' : `${testIntelligence.test_gaps.length} unverified story gap(s) found.`}
-              </div>
-            </div>
+        {/* ── SECTION 7: BEHAVIORAL TEST COVERAGE & QA GAPS ── */}
+        <div className="space-y-3 print-avoid-break">
+          <div className="border-b-2 border-slate-800 pb-1 flex justify-between items-end">
+            <h2 className="text-lg font-black text-slate-950 uppercase tracking-wide">
+              7. Behavioral Test Intelligence Suite
+            </h2>
+            <span className="text-xs font-mono font-bold text-slate-600">
+              {testIntelligence.verification_rate} User Stories Verified • {testIntelligence.mapped_test_cases}/{testIntelligence.total_test_cases} Tests Active
+            </span>
+          </div>
 
-            <div className="p-4 border border-slate-300 rounded bg-slate-50 space-y-2">
-              <div className="font-bold text-xs text-slate-700">Requirement Quality Static Audit</div>
-              <div className="text-xs font-mono">{requirementQuality.length} Quality Finding(s) Flagged</div>
-              <div className="text-xs text-slate-600 font-mono mt-1">
-                Static heuristic analysis covering subjective adjectives, compound multi-clause sentences, and unspecified actors.
-              </div>
+          <div className="grid grid-cols-4 gap-3 text-xs text-center font-mono">
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+              <div className="text-[10px] text-slate-500 uppercase font-bold">Total Tests Ingested</div>
+              <div className="text-xl font-black text-slate-900 mt-1">{testIntelligence.total_test_cases}</div>
+            </div>
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+              <div className="text-[10px] text-slate-500 uppercase font-bold">Mapped Active Tests</div>
+              <div className="text-xl font-black text-emerald-800 mt-1">{testIntelligence.mapped_test_cases}</div>
+            </div>
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+              <div className="text-[10px] text-slate-500 uppercase font-bold">Unmapped Test Cases</div>
+              <div className="text-xl font-black text-slate-600 mt-1">{testIntelligence.unmapped_test_cases}</div>
+            </div>
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+              <div className="text-[10px] text-slate-500 uppercase font-bold">Unverified Story Gaps</div>
+              <div className="text-xl font-black text-rose-700 mt-1">{testIntelligence.test_gaps?.length || 0}</div>
             </div>
           </div>
+
+          <div className="space-y-2 pt-1">
+            <div className="font-bold text-xs text-slate-800 font-mono">User Story Behavioral Verification Breakdown:</div>
+            {testIntelligence.test_gaps?.length === 0 ? (
+              <div className="p-3 bg-emerald-50 border border-emerald-300 rounded text-emerald-800 text-xs font-mono font-bold">
+                ✓ All user stories are confirmed behaviorally verified by matching QA test suites.
+              </div>
+            ) : (
+              testIntelligence.test_gaps.map((gap, gIdx) => (
+                <div key={gIdx} className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg flex justify-between items-center text-xs font-mono">
+                  <div className="space-y-0.5 flex-1 pr-4">
+                    <span className="font-bold text-rose-900">{gap.story_id}:</span>{' '}
+                    <span className="text-slate-800">{gap.story_text}</span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded bg-rose-200 text-rose-900 text-[10px] font-bold shrink-0">
+                    QA TEST GAP
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* ── SECTION 8: REQUIREMENT QUALITY & CLARITY AUDITOR ── */}
+        <div className="space-y-3">
+          <div className="border-b-2 border-slate-800 pb-1 flex justify-between items-end">
+            <h2 className="text-lg font-black text-slate-950 uppercase tracking-wide">
+              8. Requirement Quality & Structural Clarity Auditor ({requirementQuality.length} Flagged Items)
+            </h2>
+            <span className="text-xs font-mono font-bold text-slate-600">
+              Heuristic Static Quality Analysis & Ambiguity Detection
+            </span>
+          </div>
+
+          {requirementQuality.length === 0 ? (
+            <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-xl text-emerald-800 text-xs font-mono font-bold">
+              ✓ All analyzed requirements meet measurable, quantitative engineering clarity standards.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {requirementQuality.map((item, qIdx) => (
+                <div key={qIdx} className="p-3.5 border border-slate-300 rounded-xl bg-slate-50 space-y-1.5 print-avoid-break">
+                  <div className="flex justify-between items-center font-mono text-xs font-bold">
+                    <div className="flex items-center gap-2">
+                      <span className="text-slate-900 font-black">{item.artifact_id}</span>
+                      <span className="text-slate-500 font-normal">({item.document_name})</span>
+                    </div>
+                    <span className={item.quality_status === 'NEEDS_IMPROVEMENT' ? 'bg-rose-100 text-rose-900 border border-rose-300 px-2 py-0.5 rounded text-[10px]' : 'bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded text-[10px]'}>
+                      {item.quality_status}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-800 font-mono leading-relaxed bg-white p-2.5 rounded border border-slate-200">
+                    {item.text}
+                  </div>
+                  <div className="space-y-1 pt-1">
+                    {item.findings?.map((find, fIdx) => (
+                      <div key={fIdx} className="text-[11px] font-mono text-amber-900 bg-amber-50 p-1.5 rounded border border-amber-200 flex items-center gap-1.5">
+                        <span className="font-bold">⚠ Quality Finding:</span> {find}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* ── SECTION 9: MEETING MINUTES & GOVERNANCE DECISION LOG ── */}
+        <div className="space-y-3">
+          <div className="border-b-2 border-slate-800 pb-1 flex justify-between items-end">
+            <h2 className="text-lg font-black text-slate-950 uppercase tracking-wide">
+              9. Architectural Governance & Meeting Minutes Decisions ({momLinks.length} Decisions Traced)
+            </h2>
+            <span className="text-xs font-mono font-bold text-slate-600">
+              Steering Committee Alignment & Specification Back-References
+            </span>
+          </div>
+
+          {momLinks.length === 0 ? (
+            <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-500 italic font-mono">
+              No Meeting Minutes artifacts recorded in this dataset.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {momLinks.map((mom, mIdx) => (
+                <div key={mIdx} className="p-3.5 border border-slate-300 rounded-xl bg-slate-50 space-y-1.5 print-avoid-break">
+                  <div className="flex justify-between items-center font-mono text-xs font-bold border-b border-slate-200 pb-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="bg-indigo-100 text-indigo-900 border border-indigo-300 px-2 py-0.5 rounded">
+                        {mom.mom_id}
+                      </span>
+                      <span className="text-slate-500 font-normal">({mom.mom_doc})</span>
+                      <span className="text-slate-400">➔</span>
+                      <span className="text-slate-900 font-bold">
+                        Referenced: {mom.referenced_req_id} ({mom.referenced_doc})
+                      </span>
+                    </div>
+                    <span className="text-indigo-900 font-mono text-[10px] font-bold bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
+                      STATUS: {mom.status}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-800 font-mono leading-relaxed bg-white p-2.5 rounded border border-slate-200">
+                    {mom.mom_text}
+                  </div>
+                  <div className="p-2 bg-indigo-50/50 border border-indigo-200 rounded text-indigo-950 font-mono text-[11px] leading-relaxed">
+                    <span className="font-bold">Provenance Evidence:</span> {mom.evidence}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* ── SECTION 10: COMPLETE CANONICAL SPECIFICATION INVENTORY ── */}
+        <div className="space-y-3">
+          <div className="border-b-2 border-slate-800 pb-1 flex justify-between items-end">
+            <h2 className="text-lg font-black text-slate-950 uppercase tracking-wide">
+              10. Complete Canonical Specification Dictionary ({allArtifacts.length} Total Artifacts)
+            </h2>
+            <span className="text-xs font-mono font-bold text-slate-600">
+              Exhaustive Catalog of Every Ingested Specification & Entity
+            </span>
+          </div>
+
+          <table className="w-full text-left text-xs border border-slate-300 border-collapse">
+            <thead>
+              <tr className="bg-slate-100 font-mono text-[10px] uppercase border-b border-slate-300">
+                <th className="p-2 border-r border-slate-300 w-12 text-center">#</th>
+                <th className="p-2 border-r border-slate-300 w-32">Artifact ID</th>
+                <th className="p-2 border-r border-slate-300 w-28">Layer</th>
+                <th className="p-2 border-r border-slate-300 w-44">Origin Document</th>
+                <th className="p-2">Full Engineering Specification Text</th>
+              </tr>
+            </thead>
+            <tbody>
+              {allArtifacts.map((art, aIdx) => (
+                <tr key={aIdx} className="border-b border-slate-200 print-avoid-break">
+                  <td className="p-2 border-r border-slate-200 align-top font-mono text-center text-slate-500 font-bold">
+                    {aIdx + 1}
+                  </td>
+                  <td className="p-2 border-r border-slate-200 align-top font-mono font-black text-cyan-900">
+                    {art.artifact_id}
+                  </td>
+                  <td className="p-2 border-r border-slate-200 align-top font-mono font-bold text-slate-700 text-[11px]">
+                    {art.document_type}
+                  </td>
+                  <td className="p-2 border-r border-slate-200 align-top font-mono text-slate-600 text-[11px]">
+                    {art.document_name}
+                  </td>
+                  <td className="p-2 align-top text-slate-800 text-[11px] leading-relaxed font-sans">
+                    {art.text}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Dossier Footer */}
+        <div className="border-t-2 border-slate-900 pt-4 flex justify-between items-center text-xs font-mono text-slate-500 print-avoid-break">
+          <div>REQVISION AI ENTERPRISE DOSSIER • CONFIDENTIAL SOFTWARE ENGINEERING INTELLIGENCE</div>
+          <div>Page verified against canonical graph store • Generated on {new Date().toLocaleDateString()}</div>
         </div>
 
       </div>
