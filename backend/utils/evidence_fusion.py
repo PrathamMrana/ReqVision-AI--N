@@ -50,7 +50,9 @@ ACTION_PATTERNS = {
         r"\bshut\s*down\b", r"\bshut\s*off\b"
     ],
     "emergency_stop": [
-        r"\bemergency\b", r"\bsafe[-_]?off\b", r"\bdepressuriz\w*\b", r"\bdisarm\b",
+        r"\bemergency[-_\s]+(?:stop|halt|shutdown|override|action|braking|brake|isolation|disconnect|cut[-_\s]?off)\b",
+        r"\b(?:trigger|activate|initiate|execute|press)\s+(?:an?\s+)?emergency\s+(?:stop|halt|shutdown)\b",
+        r"\bsafe[-_]?off\b", r"\bdepressuriz\w*\b", r"\bdisarm\b",
         r"\bkill\s+switch\b", r"\bfail-?safe\b", r"\brtb\b", r"\breturn-?to-?base\b",
         r"\brelief\b", r"\bquench\b", r"\binterlock\b", r"\bparachute\b", r"\bballistic\b",
         r"\bsafety\s+(?:sub)?system\b", r"\bdecelerat\w*\b", r"\bcollision\s+avoidance\b"
@@ -110,8 +112,10 @@ ACTION_PATTERNS = {
         r"\bwaveform\b"
     ],
     "approve": [
-        r"\bapprov\w*\b", r"\breview\w*\b", r"\breject\w*\b", r"\bsanction\w*\b",
-        r"\bendorse\w*\b", r"\bmanager\s+approval\b", r"\bauthoriz\w*\b", r"\bsign[- ]?off\b"
+        r"\bapprov\w*\b", r"\breview\w*\b",
+        r"\b(?:approv\w*|reject\w*)\s+(?:or|and)\s+(?:approv\w*|reject\w*)\b",
+        r"\b(?:approve|reject)\s+(?:submitted|protocol|request|proposal|application|claim|document|pr|release|change)\b",
+        r"\bsanction\w*\b", r"\bendorse\w*\b", r"\bmanager\s+approval\b", r"\bauthoriz\w*\b", r"\bsign[- ]?off\b"
     ],
     "estimate": [
         r"\bestimat\w*\b", r"\bcalculat\w*\b", r"\bcost\s+project\w*\b", r"\bforecast\w*\b",
@@ -126,7 +130,8 @@ ACTION_PATTERNS = {
     ],
     "detect_dup": [
         r"\b(?:detect|identify|find|check|recognize|block|prevent|reject|discard|drop|filter|stop|flag|dedup)\w*(?:\s+\w+){0,3}\s+(?:duplicate|redundant|repeated)\w*\b",
-        r"\bduplicate\s+(?:check|warning|receipt|claim|image|packet|sensor|telemetry|waypoint|flight|key|request|message|material|token)\w*\b",
+        r"\bduplicate\s+(?:patient\s+)?(?:record|submission|entry|data|document|check|warning|receipt|claim|image|packet|sensor|telemetry|waypoint|flight|key|request|message|material|token)\w*\b",
+        r"\b(?:duplicate|repeated|redundant)\w*(?:\s+\w+){0,4}\s+(?:detected|rejected|prevented|blocked|dropped|discarded)\b",
         r"\bdedup\w*\b", r"\bdrop\s+redundant\b"
     ],
     "prevent_conflict": [
@@ -291,6 +296,10 @@ INCOMPATIBLE_ACTION_PAIRS = [
     ({"track"}, {"reserve"}),
     ({"track"}, {"estimate"}),
     ({"export"}, {"track"}),
+    ({"export"}, {"approve"}),
+    ({"export"}, {"estimate"}),
+    ({"export"}, {"auth"}),
+    ({"export"}, {"view"}),
     ({"calibrate"}, {"manage"}),
 ]
 
@@ -422,6 +431,17 @@ def evaluate_action_alignment(text_a: str, text_b: str) -> Tuple[float, str]:
             return 1.0, f"Aligned actions on [{', '.join(shared)}]"
         return round(0.55 + 0.40 * recall, 4), f"Partially aligned actions on [{', '.join(shared)}] (Coverage: {recall:.0%})"
 
+    # 4a. Compositional Audit Trail Realization:
+    # If source requires audit/history (or has shared history subject) and target captures audit attributes
+    # (actor, timestamp, old/new value, modifying entity) for that same subject, evaluate as aligned audit realization
+    if sub_a and sub_b and (sub_a & sub_b):
+        audit_attribute_keywords = {"actor", "identity", "timestamp", "previous", "old", "new", "value", "modification", "date"}
+        ent_a = extract_entities(text_a)
+        ent_b = extract_entities(text_b)
+        shared_audit_attrs = (ent_a & ent_b) & audit_attribute_keywords
+        if len(shared_audit_attrs) >= 2 or ("capture" in actions_b and len(shared_audit_attrs) >= 1):
+            return 0.85, f"Compositional audit capability realization on subject [{', '.join(sub_a & sub_b)}] with attributes [{', '.join(shared_audit_attrs)}]"
+
     # 5. Strictly incompatible action pairs when NO actions are shared
     for group1, group2 in INCOMPATIBLE_ACTION_PAIRS:
         if (actions_a & group1 and actions_b & group2) or (actions_a & group2 and actions_b & group1):
@@ -466,6 +486,11 @@ def extract_actions(text: str) -> Set[str]:
         detected_clusters.discard("stream")
         detected_clusters.discard("capture")
         detected_clusters.add("view")
+
+    # Passive governance phrases (e.g. "under review", "peer review") denote lifecycle review status,
+    # not active approval/rejection capability unless explicitly phrased as approve/reject action
+    if "approve" in detected_clusters and not re.search(r'\b(?:approve|approv\w*|reject\w*|sanction\w*|endorse\w*|sign[- ]?off)\b', t):
+        detected_clusters.discard("approve")
 
     return detected_clusters
 
@@ -683,6 +708,14 @@ def evaluate_behavioral_verification(source_text: str, test_text: str) -> Tuple[
         
     if "detect_dup" in src_actions and "approve" in test_actions and "detect_dup" not in test_actions:
         return 0.10, "Verification mismatch: duplicate prevention requirement cannot be verified by approval test", False
+
+    # Duplicate detection cannot be verified by access control / authentication test
+    if "detect_dup" in src_actions and "auth" in test_actions and "detect_dup" not in test_actions:
+        return 0.05, "Verification mismatch: duplicate prevention story cannot be verified by access control/authorization test", False
+
+    # Access control story cannot be verified by duplicate detection test
+    if "auth" in src_actions and "detect_dup" in test_actions and "auth" not in test_actions:
+        return 0.05, "Verification mismatch: access control/authorization story cannot be verified by duplicate detection test", False
 
     # 2. Extract Test Assertions / Expected Results
     # Look for expected results, assertions, verification clauses in test text
@@ -979,7 +1012,30 @@ def evaluate_candidate_relevance_gate(
     if ent_score <= 0.10 and act_score <= 0.40 and not shared_intents and sem < 0.60:
         return False, "Relevance Gate Rejected: Disjoint domain entities and divergent actions"
 
-    # 7. NFR / Performance constraint alignment
+    # 7. NFR / Performance Dimension Constraint Alignment
+    # Disallow cross-dimensional leakage across LATENCY, THROUGHPUT, CONCURRENCY, CAPACITY
+    is_latency_src = bool(re.search(r'\b(?:latency|response\s+time|p95|p99|round-?trip|rtt)\b|\b\d+\s*ms\b', src_low))
+    is_latency_tgt = bool(re.search(r'\b(?:latency|response\s+time|p95|p99|round-?trip|rtt|cache|redis|in-?memory)\b|\b\d+\s*ms\b', tgt_low))
+
+    is_throughput_src = bool(re.search(r'\b(?:throughput|rps|tps|qps|events?\s+per\s+sec|requests?\s+per\s+sec|transactions?\s+per\s+sec|packets?\s+per\s+sec|ops\s+per\s+sec)\b', src_low))
+    is_throughput_tgt = bool(re.search(r'\b(?:throughput|rps|tps|qps|events?\s+per\s+sec|requests?\s+per\s+sec|transactions?\s+per\s+sec|packets?\s+per\s+sec|ops\s+per\s+sec|autoscal\w*|stream\s+process\w*|pipeline|kafka|queue)\b', tgt_low))
+
+    is_concurrency_src = bool(re.search(r'\b(?:concurrent\s+users?|simultaneous\s+(?:users?|sessions?|connections?)|capacity\s+of\s+\d+|concurrency\b|session\s+management)\b', src_low))
+    is_concurrency_tgt = bool(re.search(r'\b(?:concurrent\s+users?|simultaneous\s+(?:users?|sessions?|connections?)|capacity\s+of\s+\d+|concurrency\b|session\s+(?:management|store|pool))\b', tgt_low))
+
+    # Reject cross-dimensional mismatch between source requirement and target specification
+    if is_latency_src and not is_latency_tgt:
+        if is_throughput_tgt or is_concurrency_tgt:
+            return False, "Relevance Gate Rejected: Latency NFR requirement cannot be realized by throughput or concurrency capability"
+
+    if is_throughput_src and not is_throughput_tgt:
+        if is_latency_tgt or is_concurrency_tgt:
+            return False, "Relevance Gate Rejected: Throughput NFR requirement cannot be realized by latency or concurrency capability"
+
+    if is_concurrency_src and not is_concurrency_tgt:
+        if is_throughput_tgt or is_latency_tgt:
+            return False, "Relevance Gate Rejected: Concurrency/Session capacity requirement cannot be realized by throughput or latency capability"
+
     perf_keywords = {
         "latency", "response time", "throughput", "concurrent", "concurrency", "simultaneous",
         "availability", "uptime", "p95", "p99", "packets per second", "checkouts per minute",

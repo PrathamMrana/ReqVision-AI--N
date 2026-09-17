@@ -649,7 +649,16 @@ def find_candidate_relationships(
                 "confidence": "Medium",
                 "evidence": f"Modified quantitative value: {best['num_reason']} | {best_ev}"
             })
-        elif best.get("is_exact_capability") or ((best_hybrid >= HYBRID_MATCH_THRESHOLD or best_composite >= HYBRID_MATCH_THRESHOLD or bool(best["shared_intents"])) and best["composite_score"] >= 0.35):
+        elif (
+            best.get("is_exact_capability")
+            or bool(best["shared_intents"])
+            or bool(re.search(r'\b' + re.escape(cand["artifact_id"]) + r'\b', source_art["text"]))
+            or (
+                (best_hybrid >= HYBRID_MATCH_THRESHOLD or best_composite >= HYBRID_MATCH_THRESHOLD)
+                and best["composite_score"] >= 0.35
+                and (best.get("action_score", 0.0) >= 0.50 or best.get("entity_score", 0.0) >= 0.50)
+            )
+        ):
             gov_state, gov_desc = extract_governance_state(source_art["text"])
             # Governance caps: PENDING / REQUEST / UNRESOLVED must never confirm as MATCHED
             if gov_state in ("PENDING", "REQUEST", "UNRESOLVED"):
@@ -682,28 +691,39 @@ def find_candidate_relationships(
                 "evidence": evidence_out
             })
         elif best_hybrid >= HYBRID_PARTIAL_THRESHOLD or best_composite >= HYBRID_PARTIAL_THRESHOLD:
-            matches_found.append({
-                "source_document": source_art["document_name"],
-                "source_type": source_art["document_type"],
-                "source_artifact_type": source_art["artifact_type"],
-                "source_artifact": source_art["artifact_id"],
-                "source_text": source_art["text"],
-                "target_document": cand["document_name"],
-                "target_type": cand["document_type"],
-                "target_artifact_type": cand["artifact_type"],
-                "target_artifact": cand["artifact_id"],
-                "target_text": cand["text"],
-                "relationship": relationship_type,
-                "status": "PARTIAL",
-                "similarity": best_hybrid,
-                "semantic_similarity": best_sem,
-                "lexical_similarity": round(best_lex, 4),
-                "hybrid_score": best_hybrid,
-                "intent_score": round(best_intent, 4),
-                "semantic_enabled": _sem_available,
-                "confidence": "Medium",
-                "evidence": f"Partial conceptual overlap ({best_ev})"
-            })
+            # Bug 4 Fix: Weak domain fallback must NOT create PARTIAL relationships.
+            # PARTIAL is reserved for valid candidates with partial capability or incomplete governance,
+            # NOT for unrelated items that happen to share a broad domain.
+            has_substantive_proof = (
+                best.get("is_exact_capability")
+                or best.get("action_score", 0.0) >= 0.50
+                or (best.get("action_score", 0.0) >= 0.40 and best.get("entity_score", 0.0) >= 0.50)
+                or bool(best.get("shared_intents"))
+                or bool(re.search(r'\b' + re.escape(cand["artifact_id"]) + r'\b', source_art["text"]))
+            )
+            if has_substantive_proof:
+                matches_found.append({
+                    "source_document": source_art["document_name"],
+                    "source_type": source_art["document_type"],
+                    "source_artifact_type": source_art["artifact_type"],
+                    "source_artifact": source_art["artifact_id"],
+                    "source_text": source_art["text"],
+                    "target_document": cand["document_name"],
+                    "target_type": cand["document_type"],
+                    "target_artifact_type": cand["artifact_type"],
+                    "target_artifact": cand["artifact_id"],
+                    "target_text": cand["text"],
+                    "relationship": relationship_type,
+                    "status": "PARTIAL",
+                    "similarity": best_hybrid,
+                    "semantic_similarity": best_sem,
+                    "lexical_similarity": round(best_lex, 4),
+                    "hybrid_score": best_hybrid,
+                    "intent_score": round(best_intent, 4),
+                    "semantic_enabled": _sem_available,
+                    "confidence": "Medium",
+                    "evidence": f"Partial conceptual overlap ({best_ev})"
+                })
 
     if not matches_found:
         matches_found.append({
