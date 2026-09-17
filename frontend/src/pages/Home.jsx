@@ -382,51 +382,58 @@ export default function Home() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
-        {/* ── HERO SECTION: DRAMATIC, CLEAN & LUXURIOUS ──────────────────────── */}
-        <section className="pt-20 pb-14 lg:pt-28 lg:pb-20 flex flex-col justify-center items-center text-center max-w-5xl mx-auto relative">
+        {/* ── HERO SECTION: BREATHTAKING, CINEMATIC & LUXURIOUS ─────────────── */}
+        <section className="pt-20 pb-16 lg:pt-28 lg:pb-24 flex flex-col justify-center items-center text-center max-w-5xl mx-auto relative">
           
-          {/* Subtle Ambient Glow */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[350px] bg-violet-600/10 blur-[150px] rounded-full pointer-events-none -z-10" />
+          {/* Ambient Lighting & Atmosphere Mesh */}
+          <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[850px] h-[450px] bg-gradient-to-b from-violet-600/20 via-indigo-600/10 to-transparent blur-[160px] pointer-events-none -z-10 rounded-full" />
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-purple-600/15 blur-[140px] pointer-events-none -z-10 rounded-full" />
+          
+          {/* Subtle Cyber Grid Mask */}
+          <div className="absolute inset-0 bg-[radial-gradient(#ffffff0a_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_40%,#000_70%,transparent_100%)] pointer-events-none -z-10" />
 
-          {/* Eyebrow Badge */}
+          {/* Eyebrow Keynote Capsule */}
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-zinc-950/90 border border-white/[0.1] text-zinc-300 text-xs font-mono font-bold tracking-wider uppercase mb-8 shadow-[0_0_25px_rgba(255,255,255,0.05)] backdrop-blur-2xl"
+            className="inline-flex items-center gap-2.5 px-5 py-2 rounded-full bg-zinc-950/90 border border-violet-500/30 text-zinc-200 text-xs font-mono font-bold tracking-wider uppercase mb-8 shadow-[0_0_35px_rgba(139,92,246,0.25)] backdrop-blur-2xl hover:border-violet-400/60 transition-all cursor-default"
           >
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-violet-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-violet-500"></span>
             </span>
-            <span>INTELLIGENT SOFTWARE TRACEABILITY</span>
+            <span>NEXT-GENERATION TRACEABILITY OS</span>
             <span className="text-zinc-700 hidden sm:inline">•</span>
-            <span className="text-zinc-400 hidden sm:inline">ZERO ARCHITECTURAL DRIFT</span>
+            <span className="text-violet-300 hidden sm:inline flex items-center gap-1 font-semibold">
+              <span>ZERO ARCHITECTURAL DRIFT</span>
+              <Sparkles className="w-3 h-3 text-violet-400" />
+            </span>
           </motion.div>
           
-          {/* Magnetic Headline */}
+          {/* Dramatic Magnetic Headline */}
           <motion.h1 
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.05 }}
-            className="text-5xl sm:text-7xl lg:text-[88px] font-black tracking-[-0.04em] text-white leading-[1.02]"
+            className="text-5xl sm:text-7xl lg:text-[92px] font-black tracking-[-0.04em] text-white leading-[1.02] drop-shadow-[0_10px_35px_rgba(0,0,0,0.8)]"
           >
             Trace Every Thought. <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-zinc-200 to-violet-300 drop-shadow-[0_0_40px_rgba(255,255,255,0.25)]">
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-zinc-100 to-violet-300 drop-shadow-[0_0_50px_rgba(139,92,246,0.4)]">
               Verify Every Line.
             </span>
           </motion.h1>
           
-          {/* Refined Subtitle */}
+          {/* Magnetic Subheadline */}
           <motion.p 
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
-            className="mt-7 text-base sm:text-lg md:text-xl text-zinc-300 leading-relaxed max-w-3xl mx-auto font-normal font-sans"
+            className="mt-8 text-base sm:text-lg md:text-xl text-zinc-300 leading-relaxed max-w-3xl mx-auto font-normal font-sans"
           >
-            ReqVision AI weaves your scattered PRDs, specs, user stories, and test suites into a living, intelligent neural web. Instant traceability. Zero blind spots.
+            ReqVision AI weaves your scattered PRDs, specs, user stories, and test suites into a living, intelligent neural web. Instant cross-document traceability. Zero blind spots.
           </motion.p>
 
-          {/* Action CTAs */}
+          {/* Action CTAs with Keynote Luxury Polish */}
           <motion.div 
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -435,18 +442,83 @@ export default function Home() {
           >
             <button 
               onClick={scrollToDemo} 
-              className="w-full sm:w-auto px-8 py-4 bg-white text-zinc-950 hover:bg-zinc-200 rounded-2xl font-mono text-sm font-bold shadow-[0_0_35px_rgba(255,255,255,0.25)] hover:shadow-[0_0_45px_rgba(255,255,255,0.4)] transition-all flex items-center justify-center gap-2.5 cursor-pointer group"
+              className="w-full sm:w-auto px-9 py-4 bg-white text-zinc-950 hover:bg-zinc-100 rounded-2xl font-mono text-sm font-black shadow-[0_0_40px_rgba(255,255,255,0.3)] hover:shadow-[0_0_60px_rgba(255,255,255,0.5)] transition-all flex items-center justify-center gap-3 cursor-pointer group"
             >
               <span>Launch Ingestion Workbench</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform text-zinc-950" />
             </button>
             <Link 
               to="/dashboard" 
-              className="w-full sm:w-auto px-8 py-4 bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 hover:text-white border border-zinc-800 hover:border-zinc-600 rounded-2xl font-mono text-sm font-bold transition-all flex items-center justify-center gap-2.5 backdrop-blur-xl shadow-lg"
+              className="w-full sm:w-auto px-8 py-4 bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 hover:text-white border border-zinc-800 hover:border-violet-500/40 rounded-2xl font-mono text-sm font-bold transition-all flex items-center justify-center gap-2.5 backdrop-blur-xl shadow-lg group"
             >
-              <Eye className="w-4 h-4 text-violet-400" />
+              <Eye className="w-4 h-4 text-violet-400 group-hover:scale-110 transition-transform" />
               <span>Explore Live Dashboard</span>
             </Link>
+          </motion.div>
+
+          {/* ── HERO VISUAL CENTERPIECE: HOLOGRAPHIC TRACE CAPSULE ── */}
+          <motion.div
+            initial={{ opacity: 0, y: 25 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.22 }}
+            className="mt-14 w-full max-w-4xl p-4 sm:p-5 rounded-3xl bg-[#080B14]/90 border border-white/[0.12] backdrop-blur-3xl shadow-[0_20px_60px_rgba(0,0,0,0.8)] relative overflow-hidden group"
+          >
+            {/* Subtle Inner Glow Highlight */}
+            <div className="absolute top-0 left-1/4 w-1/2 h-px bg-gradient-to-r from-transparent via-violet-400/50 to-transparent" />
+
+            <div className="flex items-center justify-between px-2 pb-3 border-b border-zinc-800/80 text-[11px] font-mono">
+              <div className="flex items-center gap-2 text-zinc-300">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span className="font-bold uppercase tracking-wider text-white">AUTONOMOUS MULTI-TIER RECONSTRUCTION</span>
+              </div>
+              <span className="text-zinc-500 hidden sm:inline">Living Topology Active</span>
+            </div>
+
+            {/* 4 Interactive Floating Nodes with SVG Connector Lines */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3">
+              {[
+                { label: "PRD / Goal", name: "Unified Catalog", code: "BR-001", color: "text-violet-400", border: "border-violet-500/30", bg: "bg-violet-950/40", status: "Origin" },
+                { label: "SRS / Spec", name: "OAuth 2.0 Auth", code: "REQ-101", color: "text-indigo-400", border: "border-indigo-500/30", bg: "bg-indigo-950/40", status: "Specified" },
+                { label: "Code Logic", name: "Checkout Service", code: "CAP-201", color: "text-sky-400", border: "border-sky-500/30", bg: "bg-sky-950/40", status: "Implemented" },
+                { label: "QA Pipeline", name: "Regression Suite", code: "TC-401", color: "text-emerald-400", border: "border-emerald-500/30", bg: "bg-emerald-950/40", status: "100% Verified" }
+              ].map((item, idx) => (
+                <div
+                  key={idx}
+                  className={`p-3 rounded-2xl ${item.bg} border ${item.border} text-left space-y-1 hover:border-white/40 transition-all relative overflow-hidden`}
+                >
+                  <div className="flex items-center justify-between text-[10px] font-mono">
+                    <span className="text-zinc-400 font-bold uppercase">{item.label}</span>
+                    <span className={`${item.color} font-bold`}>{item.code}</span>
+                  </div>
+                  <div className="text-xs font-bold text-white truncate">{item.name}</div>
+                  <div className="text-[10px] font-mono text-zinc-400 flex items-center gap-1">
+                    <CheckCircle2 className={`w-3 h-3 ${item.color}`} />
+                    <span>{item.status}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Floating Telemetry Strip */}
+            <div className="mt-3 pt-3 border-t border-zinc-800/60 flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono text-zinc-400">
+              <div className="flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-violet-400" />
+                <span>Sub-400ms Inference</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Zero Hallucinations</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Network className="w-3.5 h-3.5 text-sky-400" />
+                <span>Dynamic Neural Mesh</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <FileText className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Audit-Ready Reports</span>
+              </div>
+            </div>
+
           </motion.div>
 
         </section>
