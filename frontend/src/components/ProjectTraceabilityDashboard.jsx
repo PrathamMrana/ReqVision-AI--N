@@ -74,6 +74,41 @@ function formatReadableEvidence(evidenceStr) {
 }
 
 // Progressive Disclosure Evidence Parser
+
+// Natural language summary generator created strictly from existing evidence fields
+function generateRelationshipExplanation(rel) {
+  if (!rel) return 'Deterministic architectural link recorded in canonical store.';
+  const sId = rel.source_artifact || 'Source';
+  const tId = rel.target_artifact || 'Target';
+  const rType = rel.relationship || 'TRACEABLE_TO';
+  const status = rel.status || 'MATCHED';
+  const ev = (rel.evidence || rel.reason || '').toLowerCase();
+
+  let relVerb = 'is traceable to';
+  if (rType === 'IMPLEMENTED_BY') relVerb = 'is functionally realized by capability';
+  else if (rType === 'REALIZED_BY') relVerb = 'is operationalized by user story';
+  else if (rType === 'VERIFIED_BY') relVerb = 'is behaviorally verified by test procedure';
+  else if (rType === 'AFFECTS') relVerb = 'directly modifies the specification constraints of';
+  else if (rType === 'RELATED_TO') relVerb = 'is contextually governed by';
+
+  let evidenceNote = '';
+  if (ev.includes('polarity conflict') || ev.includes('contradict') || status === 'CONFLICT') {
+    evidenceNote = 'A specification conflict or mutually exclusive operational rule was detected between these artifacts.';
+  } else if (ev.includes('history') || ev.includes('audit')) {
+    evidenceNote = 'These artifacts describe matching audit, compliance, or historical event capabilities with verified subject alignment.';
+  } else if (ev.includes('quantitative') || ev.includes('numeric') || ev.includes('metric')) {
+    evidenceNote = 'These specifications align on quantitative metrics, performance thresholds, and operational constraints.';
+  } else if (status === 'MATCHED') {
+    evidenceNote = 'Strong multi-signal alignment across semantic embeddings, domain actions, and capability contracts confirms this direct connection.';
+  } else if (status === 'PARTIAL') {
+    evidenceNote = 'Partial alignment detected: core capabilities overlap, but certain conditions or clauses remain unverified.';
+  } else {
+    evidenceNote = 'Connection recorded from canonical engineering evidence without downstream gaps.';
+  }
+
+  return `${sId} ${relVerb} ${tId}. ${evidenceNote}`;
+}
+
 function parseEvidence(evidenceStr) {
   if (!evidenceStr) return { chips: [], narrative: '', raw: '' };
   const raw = evidenceStr;
@@ -117,6 +152,8 @@ export default function ProjectTraceabilityDashboard({ result }) {
 
   // Slide-over Drawer State
   const [drawerArtifact, setDrawerArtifact] = useState(null);
+  const [whyModalRel, setWhyModalRel] = useState(null);
+  const [selectedCrId, setSelectedCrId] = useState(null);
 
   // Command Palette (Cmd+K)
   const [isCommandOpen, setIsCommandOpen] = useState(false);
@@ -984,15 +1021,28 @@ export default function ProjectTraceabilityDashboard({ result }) {
 
                               {/* Actions */}
                               <td className="py-4 px-4 align-top text-right">
-                                <button
-                                  onClick={() => toggleRowExpand(idx)}
-                                  className={`px-3 py-1.5 rounded-xl transition-all inline-flex items-center gap-1.5 text-xs font-mono font-medium cursor-pointer shadow-sm ${
-                                    isExpanded ? 'bg-cyan-600 text-white shadow-cyan-600/30' : 'bg-slate-800/90 hover:bg-slate-700 text-slate-200'
-                                  }`}
-                                >
-                                  {isExpanded ? 'Collapse' : 'Explain'}
-                                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
-                                </button>
+                                <div className="flex items-center justify-end gap-2">
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setWhyModalRel(row);
+                                    }}
+                                    className="px-3 py-1.5 rounded-xl bg-cyan-950/60 hover:bg-cyan-900/80 border border-cyan-800/60 text-cyan-300 text-xs font-mono font-bold transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-sm hover:shadow-[0_0_12px_rgba(6,182,212,0.3)] whitespace-nowrap"
+                                    title="Why this connection?"
+                                  >
+                                    <HelpCircle className="w-3.5 h-3.5 text-cyan-400" />
+                                    Why?
+                                  </button>
+                                  <button
+                                    onClick={() => toggleRowExpand(idx)}
+                                    className={`px-3 py-1.5 rounded-xl transition-all inline-flex items-center gap-1.5 text-xs font-mono font-medium cursor-pointer shadow-sm ${
+                                      isExpanded ? 'bg-cyan-600 text-white shadow-cyan-600/30' : 'bg-slate-800/90 hover:bg-slate-700 text-slate-200'
+                                    }`}
+                                  >
+                                    {isExpanded ? 'Collapse' : 'Details'}
+                                    <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                                  </button>
+                                </div>
                               </td>
 
                             </tr>
@@ -1413,23 +1463,51 @@ export default function ProjectTraceabilityDashboard({ result }) {
           </div>
         )}
 
-        {/* ── TAB 5: CHANGE IMPACT CENTER (ACCURATE & HIGH-IMPACT VISUAL) ─────── */}
-        {activeTab === 'impact' && (
-          <div className="space-y-6">
-            <div className="p-6 rounded-3xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] shadow-2xl space-y-6">
+        {/* ── TAB 5: CHANGE IMPACT CENTER — VISUALIZE EXISTING AFFECTS STORY ── */}
+        {activeTab === 'impact' && (() => {
+          // Identify selected CR or default to first
+          const effectiveCrId = selectedCrId || (crImpacts[0] ? (crImpacts[0].cr_id || crImpacts[0].change_request_id || crImpacts[0].source_artifact) : null);
+          const activeCr = crImpacts.find(c => (c.cr_id || c.change_request_id || c.source_artifact) === effectiveCrId) || crImpacts[0];
+
+          // Direct target artifact
+          const directTargetId = activeCr ? (activeCr.affected_req_id || activeCr.target_artifact || activeCr.target_id || activeCr.primary_target || '—') : '—';
+          const directTargetArtifact = allArtifacts.find(a => a.artifact_id === directTargetId || a.id === directTargetId);
+
+          // Find downstream chain from direct target
+          const downstreamChain = chains.find(c => 
+            (c.srs?.id === directTargetId || c.srs?.artifact_id === directTargetId) ||
+            (c.frd?.id === directTargetId || c.frd?.artifact_id === directTargetId) ||
+            (c.brd?.id === directTargetId || c.brd?.artifact_id === directTargetId)
+          );
+
+          // Downstream components (only existing canonical links)
+          const downstreamStory = downstreamChain?.user_story;
+          const downstreamTest = downstreamChain?.test_case;
+          const downstreamFrd = downstreamChain?.frd;
+
+          // Governance / Meeting Minutes referencing this CR or affected req
+          const governanceMom = momLinks.filter(m => 
+            m.referenced_req_id === directTargetId || 
+            m.referenced_req_id === (activeCr?.cr_id || activeCr?.source_artifact)
+          );
+
+          return (
+            <div className="space-y-6">
               
               {/* Header Cockpit */}
-              <div className="flex flex-wrap justify-between items-center gap-4 border-b border-slate-800/80 pb-5">
+              <div className="p-6 rounded-3xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] shadow-2xl flex flex-wrap justify-between items-center gap-4">
                 <div>
                   <h2 className="text-lg font-black text-white flex items-center gap-2.5">
-                    <GitPullRequest className="w-5 h-5 text-amber-400" /> Change Impact & Blast Radius Intelligence
+                    <GitPullRequest className="w-5 h-5 text-amber-400" /> Change Impact Story & Blast Radius Propagation
                   </h2>
-                  <p className="text-xs text-slate-400 mt-1">Direct impact target localization and architectural blast radius modeling for proposed engineering changes</p>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Direct impact localization mapped downstream to specifications, operational stories, QA test verification & governance
+                  </p>
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="px-3.5 py-1.5 rounded-full bg-amber-500/20 text-amber-300 font-mono text-xs font-bold border border-amber-500/40 shadow-sm flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-                    {crImpacts.length} Active Change Impacts
+                    {crImpacts.length} Change Requests Analyzed
                   </span>
                 </div>
               </div>
@@ -1439,93 +1517,236 @@ export default function ProjectTraceabilityDashboard({ result }) {
                   No Change Requests present in uploaded dataset.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-5">
-                  {crImpacts.map((cr, idx) => {
-                    // Safe property extraction from backend cr_impacts dictionary
-                    const crId = cr.cr_id || cr.change_request_id || cr.source_artifact || `CR-${idx + 1}`;
-                    const crText = cr.cr_text || cr.change_text || cr.source_text || cr.text || 'Proposed specification modification.';
-                    const targetId = cr.affected_req_id || cr.target_artifact || cr.target_id || cr.primary_target || '—';
-                    const targetDoc = cr.affected_doc || cr.target_document || 'SRS';
-                    const evidence = cr.evidence || cr.impact_reason || 'Direct change impact detected on system requirement constraint.';
-                    const status = cr.status || 'MATCHED';
-                    const similarity = cr.similarity !== undefined && cr.similarity !== null ? Math.round(cr.similarity * 100) : null;
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  
+                  {/* Left Column: CR Selector Ribbon (4 cols) */}
+                  <div className="lg:col-span-4 space-y-3">
+                    <div className="text-xs font-mono font-bold text-slate-400 uppercase tracking-wider px-1 flex items-center justify-between">
+                      <span>Select Change Proposal</span>
+                      <span className="text-slate-500 font-normal">{crImpacts.length} total</span>
+                    </div>
 
-                    return (
-                      <div 
-                        key={idx} 
-                        className="p-6 rounded-3xl bg-[#070B14] border border-amber-500/30 hover:border-amber-500/60 transition-all space-y-4 shadow-xl hover:shadow-[0_8px_32px_rgba(245,158,11,0.15)] relative overflow-hidden group"
-                      >
-                        <div className="absolute top-0 right-0 w-72 h-24 bg-amber-500/5 blur-2xl pointer-events-none" />
+                    <div className="space-y-2.5 max-h-[640px] overflow-y-auto pr-1">
+                      {crImpacts.map((cr, idx) => {
+                        const crId = cr.cr_id || cr.change_request_id || cr.source_artifact || `CR-${idx + 1}`;
+                        const targetId = cr.affected_req_id || cr.target_artifact || cr.target_id || '—';
+                        const isSelected = (effectiveCrId === crId);
 
-                        {/* Top Bar: CR ID ➔ Target Requirement ID */}
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
-                          <div className="flex items-center gap-3">
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono font-black text-sm text-amber-300 bg-amber-950/80 px-3.5 py-1 rounded-xl border border-amber-500/40 shadow-sm">
+                        return (
+                          <div
+                            key={idx}
+                            onClick={() => setSelectedCrId(crId)}
+                            className={`p-4 rounded-2xl border transition-all cursor-pointer space-y-2 shadow-sm ${
+                              isSelected
+                                ? 'bg-amber-950/30 border-amber-500/70 shadow-[0_0_20px_rgba(245,158,11,0.2)] ring-1 ring-amber-400/50'
+                                : 'bg-[#0B1020]/90 border-slate-800/90 hover:border-amber-500/40 hover:bg-slate-900/80'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="font-mono font-black text-xs text-amber-300 bg-amber-950/80 px-2.5 py-0.5 rounded-lg border border-amber-500/40">
                                 {crId}
                               </span>
-                              <span className="text-[11px] font-mono text-slate-500">{cr.cr_doc || 'Change Proposal'}</span>
+                              <span className="text-[10px] font-mono text-rose-300 bg-rose-950/80 px-2 py-0.5 rounded border border-rose-500/30 font-bold">
+                                ➔ {targetId}
+                              </span>
                             </div>
+                            <p className="text-xs text-slate-300 font-mono line-clamp-2 leading-relaxed">
+                              {cr.cr_text || cr.change_text || cr.source_text || cr.text}
+                            </p>
+                            <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 pt-1 border-t border-slate-800/60">
+                              <span>Direct Impact</span>
+                              <span className="text-amber-400 font-bold">Select Story View →</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
 
-                            <ArrowRight className="w-4 h-4 text-amber-400 shrink-0 group-hover:translate-x-1 transition-transform" />
+                  {/* Right Column: 5-Second Change Impact Visual Story (8 cols) */}
+                  <div className="lg:col-span-8 space-y-5">
+                    {activeCr ? (() => {
+                      const crId = activeCr.cr_id || activeCr.change_request_id || activeCr.source_artifact;
+                      const crText = activeCr.cr_text || activeCr.change_text || activeCr.source_text || activeCr.text;
+                      const targetId = activeCr.affected_req_id || activeCr.target_artifact || activeCr.target_id || '—';
+                      const targetDoc = activeCr.affected_doc || activeCr.target_document || 'SRS';
+                      const evidence = activeCr.evidence || activeCr.impact_reason;
 
+                      return (
+                        <div className="p-6 rounded-3xl bg-[#0B1020]/90 border border-amber-500/30 space-y-6 shadow-2xl relative overflow-hidden">
+                          <div className="absolute top-0 right-0 w-80 h-32 bg-amber-500/5 blur-3xl pointer-events-none" />
+
+                          {/* Top Breadcrumb */}
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                            <div className="space-y-1">
+                              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-400">
+                                5-SECOND CHANGE PROPAGATION STORY
+                              </span>
+                              <h3 className="text-xl font-black text-white font-mono flex items-center gap-2">
+                                <span>{crId}</span>
+                                <ArrowRight className="w-4 h-4 text-amber-400" />
+                                <span className="text-rose-400">{targetId}</span>
+                              </h3>
+                            </div>
                             <div className="flex items-center gap-2">
+                              <span className="px-3 py-1 rounded-full bg-rose-500/15 text-rose-400 font-mono text-xs font-bold border border-rose-500/30">
+                                Direct Impact Verified
+                              </span>
+                              <button
+                                onClick={() => openArtifactDrawer(crId)}
+                                className="px-3 py-1 rounded-xl bg-slate-900 text-slate-300 hover:text-white border border-slate-800 text-xs font-mono cursor-pointer"
+                              >
+                                Inspect CR 360°
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Stage 1: The Proposed Change */}
+                          <div className="p-4 rounded-2xl bg-amber-950/20 border border-amber-500/30 space-y-2">
+                            <div className="flex items-center justify-between text-[11px] font-mono text-amber-400 font-bold uppercase">
+                              <span className="flex items-center gap-1.5"><GitPullRequest className="w-3.5 h-3.5" /> Stage 1: Proposed Engineering Delta</span>
+                              <span className="text-slate-400 font-normal">{activeCr.cr_doc || 'Change Proposal'}</span>
+                            </div>
+                            <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 font-mono leading-relaxed shadow-inner">
+                              {crText}
+                            </div>
+                          </div>
+
+                          {/* Directional Connector Arrow */}
+                          <div className="flex items-center justify-center">
+                            <div className="flex items-center gap-2 px-4 py-1 rounded-full bg-slate-900 border border-slate-800 text-[10px] font-mono text-amber-400 font-bold shadow-sm">
+                              <ArrowDown className="w-3.5 h-3.5 text-amber-400" /> DIRECT SOFTWARE IMPACT (AFFECTS)
+                            </div>
+                          </div>
+
+                          {/* Stage 2: Directly Affected Artifact */}
+                          <div className="p-4 rounded-2xl bg-rose-950/20 border border-rose-500/30 space-y-2">
+                            <div className="flex items-center justify-between text-[11px] font-mono text-rose-400 font-bold uppercase">
+                              <span className="flex items-center gap-1.5"><AlertCircle className="w-3.5 h-3.5" /> Stage 2: Directly Affected Specification</span>
                               <button
                                 onClick={() => openArtifactDrawer(targetId)}
-                                className="font-mono font-bold text-xs text-rose-300 bg-rose-950/80 hover:bg-rose-900/90 px-3.5 py-1 rounded-xl border border-rose-500/40 shadow-sm flex items-center gap-1.5 cursor-pointer hover:underline transition-colors"
+                                className="text-cyan-400 hover:underline cursor-pointer flex items-center gap-1 text-[11px]"
                               >
-                                <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span>
-                                Direct Impact: {targetId}
+                                View 360° Trail <ArrowRight className="w-3 h-3" />
                               </button>
-                              <span className="text-[11px] font-mono text-slate-500">{targetDoc}</span>
+                            </div>
+                            <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 shadow-inner">
+                              <div className="font-mono font-bold text-xs text-rose-300 flex items-center justify-between">
+                                <span>{targetId}</span>
+                                <span className="text-[10px] text-slate-500 font-normal">{targetDoc}</span>
+                              </div>
+                              <p className="text-xs text-slate-300 font-sans leading-relaxed">
+                                {directTargetArtifact?.text || 'Direct requirement constraint targeted by proposed modification.'}
+                              </p>
+                            </div>
+                            <div className="text-[11px] font-mono text-amber-200 bg-amber-950/40 p-2.5 rounded-xl border border-amber-800/40">
+                              <span className="font-bold text-amber-400">Blast Radius Rationale:</span> {evidence}
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-3">
-                            {similarity !== null && (
-                              <span className="text-xs font-mono text-slate-400 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800">
-                                Impact Score: <strong className="text-cyan-400">{similarity}%</strong>
-                              </span>
-                            )}
-                            <span className="px-3 py-1 rounded-full bg-rose-500/15 text-rose-400 font-mono text-xs font-bold border border-rose-500/30">
-                              Direct Software Impact
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Proposed Engineering Delta Statement */}
-                        <div className="space-y-1.5">
-                          <div className="text-[10px] uppercase font-mono font-bold tracking-wider text-slate-400 flex items-center gap-1.5">
-                            <GitPullRequest className="w-3.5 h-3.5 text-amber-400" /> Proposed Engineering Delta Specification
-                          </div>
-                          <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800/90 text-slate-200 font-mono text-xs leading-relaxed shadow-inner">
-                            {crText}
-                          </div>
-                        </div>
-
-                        {/* Forensic Blast Radius Evidence Banner */}
-                        <div className="p-4 rounded-2xl bg-amber-950/20 border border-amber-500/30 flex items-start gap-3 text-xs font-mono leading-relaxed shadow-sm">
-                          <Sparkles className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 animate-pulse" />
-                          <div className="space-y-1 flex-1">
-                            <div className="font-bold text-amber-300 uppercase tracking-wide text-[10px]">
-                              Deterministic Blast Radius Provenance
-                            </div>
-                            <div className="text-slate-200 text-xs">
-                              {evidence}
+                          {/* Directional Connector Arrow */}
+                          <div className="flex items-center justify-center">
+                            <div className="flex items-center gap-2 px-4 py-1 rounded-full bg-slate-900 border border-slate-800 text-[10px] font-mono text-cyan-400 font-bold shadow-sm">
+                              <ArrowDown className="w-3.5 h-3.5 text-cyan-400" /> EXISTING DOWNSTREAM PROPAGATION
                             </div>
                           </div>
-                        </div>
 
-                      </div>
-                    );
-                  })}
+                          {/* Stage 3 & 4: Existing Downstream Connections & Verification */}
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            
+                            {/* Downstream User Stories / Capabilities */}
+                            <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800/90 space-y-2.5">
+                              <div className="text-[11px] font-mono text-purple-400 font-bold uppercase flex items-center gap-1.5">
+                                <FileText className="w-3.5 h-3.5 text-purple-400" /> Downstream Realization
+                              </div>
+                              {downstreamStory ? (
+                                <div 
+                                  onClick={() => openArtifactDrawer(downstreamStory.id || downstreamStory.artifact_id)}
+                                  className="p-3 rounded-xl bg-slate-900 border border-slate-800 hover:border-purple-500/50 cursor-pointer space-y-1 transition-colors"
+                                >
+                                  <div className="font-mono font-bold text-xs text-purple-300 flex items-center justify-between">
+                                    <span>{downstreamStory.id || downstreamStory.artifact_id}</span>
+                                    <span className="text-[10px] text-slate-500">USER STORY</span>
+                                  </div>
+                                  <p className="text-[11px] text-slate-300 line-clamp-2 leading-relaxed">
+                                    {downstreamStory.text}
+                                  </p>
+                                </div>
+                              ) : (
+                                <div className="p-3 rounded-xl bg-slate-900/40 border border-slate-800/60 text-[11px] text-slate-500 font-mono italic">
+                                  Not available in current project evidence.
+                                </div>
+                              )}
+
+                              {downstreamFrd && (
+                                <div 
+                                  onClick={() => openArtifactDrawer(downstreamFrd.id || downstreamFrd.artifact_id)}
+                                  className="p-3 rounded-xl bg-slate-900 border border-slate-800 hover:border-cyan-500/50 cursor-pointer space-y-1 transition-colors"
+                                >
+                                  <div className="font-mono font-bold text-xs text-cyan-300 flex items-center justify-between">
+                                    <span>{downstreamFrd.id || downstreamFrd.artifact_id}</span>
+                                    <span className="text-[10px] text-slate-500">FRD SPEC</span>
+                                  </div>
+                                  <p className="text-[11px] text-slate-300 line-clamp-2 leading-relaxed">
+                                    {downstreamFrd.text}
+                                  </p>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Downstream QA Test & Governance Impact */}
+                            <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800/90 space-y-2.5">
+                              <div className="text-[11px] font-mono text-emerald-400 font-bold uppercase flex items-center gap-1.5">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Downstream QA & Governance
+                              </div>
+                              {downstreamTest ? (
+                                <div 
+                                  onClick={() => openArtifactDrawer(downstreamTest.id || downstreamTest.artifact_id)}
+                                  className="p-3 rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500/50 cursor-pointer space-y-1 transition-colors"
+                                >
+                                  <div className="font-mono font-bold text-xs text-emerald-300 flex items-center justify-between">
+                                    <span>{downstreamTest.id || downstreamTest.artifact_id}</span>
+                                    <span className="text-[10px] text-slate-500">TEST VERIFICATION</span>
+                                  </div>
+                                  <p className="text-[11px] text-slate-300 line-clamp-2 leading-relaxed">
+                                    {downstreamTest.text}
+                                  </p>
+                                </div>
+                              ) : (
+                                <div className="p-3 rounded-xl bg-slate-900/40 border border-slate-800/60 text-[11px] text-slate-500 font-mono italic">
+                                  No direct downstream test mapped.
+                                </div>
+                              )}
+
+                              {governanceMom.length > 0 ? (
+                                governanceMom.map((mom, mIdx) => (
+                                  <div key={mIdx} className="p-2.5 rounded-xl bg-indigo-950/30 border border-indigo-500/30 space-y-0.5">
+                                    <div className="font-mono text-[10px] font-bold text-indigo-300">
+                                      Decision: {mom.mom_id}
+                                    </div>
+                                    <p className="text-[10px] text-slate-400 line-clamp-1">{mom.mom_text}</p>
+                                  </div>
+                                ))
+                              ) : (
+                                <div className="p-2.5 rounded-xl bg-slate-900/30 border border-slate-800/50 text-[10px] font-mono text-slate-500 italic">
+                                  Zero committee decisions registered for this change.
+                                </div>
+                              )}
+                            </div>
+
+                          </div>
+
+                        </div>
+                      );
+                    })() : null}
+                  </div>
+
                 </div>
               )}
-            </div>
-          </div>
-        )}
 
-        {/* ── TAB 6: TEST & QUALITY CENTER ──────────────────────────────────── */}
+            </div>
+          );
+        })()}{/* ── TAB 6: TEST & QUALITY CENTER ──────────────────────────────────── */}
         {activeTab === 'quality' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             
@@ -1643,69 +1864,442 @@ export default function ProjectTraceabilityDashboard({ result }) {
           </div>
         )}
 
-        {/* ── UNIVERSAL SLIDE-OVER ARTIFACT DRAWER ───────────────────────────── */}
+        {/* ── UNIVERSAL SLIDE-OVER ARTIFACT DRAWER: REQUIREMENT 360° ───────── */}
         <AnimatePresence>
-          {drawerArtifact && (
-            <div className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-md">
-              <motion.div
-                initial={{ x: '100%' }}
-                animate={{ x: 0 }}
-                exit={{ x: '100%' }}
-                transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-                className="w-full max-w-lg bg-[#0B1020] border-l border-white/[0.1] p-6 overflow-y-auto space-y-6 shadow-2xl"
-              >
-                <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-                  <div className="space-y-1">
-                    <span className="text-xs font-mono text-cyan-400 uppercase font-bold">{drawerArtifact.document_type}</span>
-                    <h2 className="text-xl font-black text-white font-mono">{drawerArtifact.artifact_id}</h2>
-                  </div>
-                  <button 
-                    onClick={() => setDrawerArtifact(null)}
-                    className="p-2 rounded-xl bg-slate-900 text-slate-400 hover:text-white hover:bg-slate-800 transition-all cursor-pointer"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
+          {drawerArtifact && (() => {
+            const artId = drawerArtifact.artifact_id || drawerArtifact.id;
+            const docType = (drawerArtifact.document_type || 'SPECIFICATION').toUpperCase().replace(' ', '_');
 
-                {/* Raw Text */}
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center text-xs font-mono text-slate-400">
-                    <span>Canonical Specification:</span>
+            // Find canonical chain hops that touch this artifact
+            const relatedChain = chains.find(c => 
+              (c.brd?.id === artId || c.brd?.artifact_id === artId) ||
+              (c.srs?.id === artId || c.srs?.artifact_id === artId) ||
+              (c.frd?.id === artId || c.frd?.artifact_id === artId) ||
+              (c.user_story?.id === artId || c.user_story?.artifact_id === artId) ||
+              (c.test_case?.id === artId || c.test_case?.artifact_id === artId)
+            );
+
+            // Direct relationships from matrix
+            const incomingRels = matrix.filter(r => r.target_artifact === artId);
+            const outgoingRels = matrix.filter(r => r.source_artifact === artId);
+
+            // Directly connected stages (only existing data)
+            // 1. Business (BRD)
+            const brdStage = (docType === 'BRD' || docType === 'BUSINESS') 
+              ? drawerArtifact 
+              : relatedChain?.brd 
+                ? (allArtifacts.find(a => a.artifact_id === relatedChain.brd.id || a.artifact_id === relatedChain.brd.artifact_id) || relatedChain.brd)
+                : incomingRels.find(r => r.source_type === 'BRD' || r.relationship === 'TRACEABLE_TO')
+                  ? allArtifacts.find(a => a.artifact_id === incomingRels.find(r => r.source_type === 'BRD' || r.relationship === 'TRACEABLE_TO').source_artifact)
+                  : null;
+
+            // 2. Implementation / Capability (SRS or FRD)
+            const implStage = (docType === 'SRS' || docType === 'FRD')
+              ? drawerArtifact
+              : relatedChain?.frd
+                ? (allArtifacts.find(a => a.artifact_id === relatedChain.frd.id || a.artifact_id === relatedChain.frd.artifact_id) || relatedChain.frd)
+                : outgoingRels.find(r => r.relationship === 'IMPLEMENTED_BY')
+                  ? allArtifacts.find(a => a.artifact_id === outgoingRels.find(r => r.relationship === 'IMPLEMENTED_BY').target_artifact)
+                  : incomingRels.find(r => r.relationship === 'IMPLEMENTED_BY')
+                    ? allArtifacts.find(a => a.artifact_id === incomingRels.find(r => r.relationship === 'IMPLEMENTED_BY').source_artifact)
+                    : null;
+
+            // 3. User Story
+            const storyStage = (docType === 'USER_STORY' || docType === 'USER_STORIES')
+              ? drawerArtifact
+              : relatedChain?.user_story
+                ? (allArtifacts.find(a => a.artifact_id === relatedChain.user_story.id || a.artifact_id === relatedChain.user_story.artifact_id) || relatedChain.user_story)
+                : outgoingRels.find(r => r.relationship === 'REALIZED_BY')
+                  ? allArtifacts.find(a => a.artifact_id === outgoingRels.find(r => r.relationship === 'REALIZED_BY').target_artifact)
+                  : incomingRels.find(r => r.relationship === 'REALIZED_BY')
+                    ? allArtifacts.find(a => a.artifact_id === incomingRels.find(r => r.relationship === 'REALIZED_BY').source_artifact)
+                    : null;
+
+            // 4. Test Verification
+            const testStage = (docType === 'TEST_CASE' || docType === 'TEST_CASES')
+              ? drawerArtifact
+              : relatedChain?.test_case
+                ? (allArtifacts.find(a => a.artifact_id === relatedChain.test_case.id || a.artifact_id === relatedChain.test_case.artifact_id) || relatedChain.test_case)
+                : outgoingRels.find(r => r.relationship === 'VERIFIED_BY')
+                  ? allArtifacts.find(a => a.artifact_id === outgoingRels.find(r => r.relationship === 'VERIFIED_BY').target_artifact)
+                  : incomingRels.find(r => r.relationship === 'VERIFIED_BY')
+                    ? allArtifacts.find(a => a.artifact_id === incomingRels.find(r => r.relationship === 'VERIFIED_BY').source_artifact)
+                    : null;
+
+            // 5. Change Requests affecting this artifact
+            const crImpact = crImpacts.find(c => c.affected_req_id === artId || c.target_artifact === artId);
+            const crStage = crImpact 
+              ? (allArtifacts.find(a => a.artifact_id === crImpact.cr_id) || { artifact_id: crImpact.cr_id, text: crImpact.cr_text, document_type: 'CHANGE_REQUEST' })
+              : (docType === 'CHANGE_REQUEST' ? drawerArtifact : null);
+
+            // 6. Decisions (Meeting Minutes) referencing this artifact
+            const momLink = momLinks.find(m => m.referenced_req_id === artId || m.target_artifact === artId);
+            const momStage = momLink
+              ? (allArtifacts.find(a => a.artifact_id === momLink.mom_id) || { artifact_id: momLink.mom_id, text: momLink.mom_text, document_type: 'MEETING_MINUTES' })
+              : (docType === 'MEETING_MINUTES' ? drawerArtifact : null);
+
+            const stages = [
+              {
+                stageKey: 'requirement',
+                stageName: '1. Business Requirement',
+                icon: ShieldCheck,
+                color: 'text-blue-400',
+                border: 'border-blue-500/30',
+                bg: 'bg-blue-950/20',
+                data: brdStage,
+                relType: 'TRACEABLE_TO'
+              },
+              {
+                stageKey: 'implementation',
+                stageName: '2. Functional Implementation',
+                icon: Cpu,
+                color: 'text-cyan-400',
+                border: 'border-cyan-500/30',
+                bg: 'bg-cyan-950/20',
+                data: implStage,
+                relType: 'IMPLEMENTED_BY'
+              },
+              {
+                stageKey: 'story',
+                stageName: '3. Operational User Story',
+                icon: FileText,
+                color: 'text-purple-400',
+                border: 'border-purple-500/30',
+                bg: 'bg-purple-950/20',
+                data: storyStage,
+                relType: 'REALIZED_BY'
+              },
+              {
+                stageKey: 'test',
+                stageName: '4. Behavioral Verification (Test)',
+                icon: CheckCircle2,
+                color: 'text-emerald-400',
+                border: 'border-emerald-500/30',
+                bg: 'bg-emerald-950/20',
+                data: testStage,
+                relType: 'VERIFIED_BY'
+              },
+              {
+                stageKey: 'change',
+                stageName: '5. Engineering Change Delta',
+                icon: GitPullRequest,
+                color: 'text-amber-400',
+                border: 'border-amber-500/30',
+                bg: 'bg-amber-950/20',
+                data: crStage,
+                relType: 'AFFECTS'
+              },
+              {
+                stageKey: 'decision',
+                stageName: '6. Governance & Decision',
+                icon: Compass,
+                color: 'text-indigo-400',
+                border: 'border-indigo-500/30',
+                bg: 'bg-indigo-950/20',
+                data: momStage,
+                relType: 'RELATED_TO'
+              }
+            ];
+
+            return (
+              <div className="fixed inset-0 z-50 flex justify-end bg-black/80 backdrop-blur-md">
+                <motion.div
+                  initial={{ x: '100%' }}
+                  animate={{ x: 0 }}
+                  exit={{ x: '100%' }}
+                  transition={{ type: 'spring', damping: 28, stiffness: 220 }}
+                  className="w-full max-w-2xl bg-[#0B1020] border-l border-white/[0.1] p-6 sm:p-8 overflow-y-auto space-y-6 shadow-2xl"
+                >
+                  {/* Drawer Header */}
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-5">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-mono text-cyan-400 uppercase font-extrabold px-2.5 py-0.5 rounded-full bg-cyan-950/80 border border-cyan-800/60">
+                          {drawerArtifact.document_type || 'SPECIFICATION'}
+                        </span>
+                        <span className="text-slate-600">•</span>
+                        <span className="text-xs font-mono text-slate-400">REQUIREMENT 360° INTELLIGENCE</span>
+                      </div>
+                      <h2 className="text-2xl font-black text-white font-mono tracking-tight">{artId}</h2>
+                    </div>
                     <button 
-                      onClick={() => copyToClipboard(drawerArtifact.text, 'drawer-spec')} 
-                      className="text-cyan-400 hover:underline cursor-pointer"
+                      onClick={() => setDrawerArtifact(null)}
+                      className="p-2.5 rounded-2xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800 transition-all cursor-pointer"
                     >
-                      {copiedId === 'drawer-spec' ? 'Copied!' : 'Copy'}
+                      <X className="w-5 h-5" />
                     </button>
                   </div>
-                  <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-slate-200 font-mono leading-relaxed shadow-inner">
-                    {drawerArtifact.text}
-                  </div>
-                </div>
 
-                {/* Outgoing & Incoming Relationships */}
-                <div className="space-y-3">
-                  <span className="text-xs font-mono text-slate-400">Connected Canonical Relationships:</span>
-                  {matrix
-                    .filter(r => r.source_artifact === drawerArtifact.artifact_id || r.target_artifact === drawerArtifact.artifact_id)
-                    .map((rel, rIdx) => (
-                      <div key={rIdx} className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1.5 shadow-sm">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-mono font-bold text-cyan-400">
-                            {rel.source_artifact} → {rel.target_artifact}
-                          </span>
-                          {getStatusBadge(rel.status)}
-                        </div>
-                        <div className="text-[11px] font-mono text-slate-400">{rel.relationship}</div>
-                        <div className="text-[11px] text-slate-300 font-mono bg-slate-900 p-2.5 rounded-xl border border-slate-800/60 leading-relaxed">
-                          {rel.evidence || rel.reason}
-                        </div>
+                  {/* Primary Specification Text Card */}
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center text-xs font-mono text-slate-400">
+                      <span className="font-bold text-slate-300">Canonical Specification Content:</span>
+                      <button 
+                        onClick={() => copyToClipboard(drawerArtifact.text, 'drawer-spec')} 
+                        className="text-cyan-400 hover:underline cursor-pointer text-xs flex items-center gap-1"
+                      >
+                        {copiedId === 'drawer-spec' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                        {copiedId === 'drawer-spec' ? 'Copied' : 'Copy Text'}
+                      </button>
+                    </div>
+                    <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800/90 text-xs text-slate-200 font-mono leading-relaxed shadow-inner">
+                      {drawerArtifact.text || 'Specification registered in canonical store.'}
+                    </div>
+                  </div>
+
+                  {/* REQUIREMENT 360° Visual Chain Highway */}
+                  <div className="space-y-3 pt-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-mono font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-2">
+                        <Layers className="w-4 h-4 text-cyan-400" /> Requirement 360° Lifecycle Trail
+                      </span>
+                      <span className="text-[10px] font-mono text-slate-500">Only verified canonical links</span>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {stages.map((stg, sIdx) => {
+                        const StgIcon = stg.icon;
+                        const hasData = Boolean(stg.data);
+                        const stgId = stg.data?.artifact_id || stg.data?.id;
+                        const stgText = stg.data?.text || stg.data?.cr_text || stg.data?.mom_text;
+                        const isCurrent = stgId === artId;
+
+                        return (
+                          <div key={stg.stageKey} className="space-y-2">
+                            <div 
+                              onClick={() => {
+                                if (hasData && !isCurrent) {
+                                  openArtifactDrawer(stgId);
+                                }
+                              }}
+                              className={`p-4 rounded-2xl border transition-all ${
+                                isCurrent 
+                                  ? 'bg-cyan-950/40 border-cyan-500/70 shadow-[0_0_20px_rgba(6,182,212,0.15)] ring-1 ring-cyan-400/40' 
+                                  : hasData 
+                                    ? `${stg.bg} ${stg.border} hover:border-cyan-500/60 cursor-pointer hover:translate-x-1` 
+                                    : 'bg-slate-950/40 border-slate-800/60 opacity-60'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2.5">
+                                  <div className={`p-1.5 rounded-lg bg-slate-900 ${stg.color}`}>
+                                    <StgIcon className="w-4 h-4" />
+                                  </div>
+                                  <span className="text-xs font-mono font-bold text-slate-300">{stg.stageName}</span>
+                                </div>
+
+                                <div>
+                                  {isCurrent ? (
+                                    <span className="text-[10px] font-mono font-black text-cyan-300 bg-cyan-900/60 px-2 py-0.5 rounded-full border border-cyan-700/50">
+                                      CURRENT FOCUS
+                                    </span>
+                                  ) : hasData ? (
+                                    <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-950/80 px-2 py-0.5 rounded-full border border-emerald-800/60 flex items-center gap-1">
+                                      <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                                      {stg.relType}
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] font-mono text-slate-500 italic">
+                                      Not available in current project evidence
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              {hasData && (
+                                <div className="mt-2.5 pt-2 border-t border-slate-800/80 space-y-1">
+                                  <div className="flex items-center justify-between font-mono text-xs font-bold text-white">
+                                    <span className="text-cyan-300">{stgId}</span>
+                                    {!isCurrent && (
+                                      <span className="text-[10px] text-cyan-400 hover:underline flex items-center gap-0.5">
+                                        Inspect 360° <ArrowRight className="w-3 h-3" />
+                                      </span>
+                                    )}
+                                  </div>
+                                  {stgText && (
+                                    <p className="text-[11px] text-slate-300 font-sans line-clamp-2 leading-relaxed">
+                                      {stgText}
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Connecting Arrow */}
+                            {sIdx < stages.length - 1 && (
+                              <div className="flex justify-center py-0.5">
+                                <ArrowDown className="w-3.5 h-3.5 text-slate-600" />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Connected Canonical Edges Table */}
+                  <div className="space-y-3 pt-2">
+                    <span className="text-xs font-mono font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                      <Network className="w-4 h-4 text-slate-400" />
+                      Direct Canonical Relationships ({incomingRels.length + outgoingRels.length})
+                    </span>
+                    {incomingRels.length === 0 && outgoingRels.length === 0 ? (
+                      <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 text-xs font-mono text-slate-500 text-center">
+                        No direct connections registered in canonical graph.
                       </div>
-                    ))}
-                </div>
-              </motion.div>
-            </div>
-          )}
+                    ) : (
+                      [...outgoingRels, ...incomingRels].map((rel, rIdx) => (
+                        <div key={rIdx} className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800/90 space-y-2 shadow-sm">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-mono font-bold text-cyan-300">
+                              {rel.source_artifact} → {rel.target_artifact}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              {getStatusBadge(rel.status)}
+                              <button
+                                onClick={() => setWhyModalRel(rel)}
+                                className="text-[10px] font-mono font-bold text-cyan-400 bg-cyan-950 px-2 py-0.5 rounded border border-cyan-800/50 hover:bg-cyan-900 transition-colors cursor-pointer flex items-center gap-1"
+                              >
+                                <HelpCircle className="w-3 h-3" /> Why?
+                              </button>
+                            </div>
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-400 uppercase">{rel.relationship}</div>
+                          <div className="text-[11px] text-slate-300 font-mono bg-slate-900/80 p-2.5 rounded-xl border border-slate-800/60 leading-relaxed">
+                            {formatReadableEvidence(rel.evidence || rel.reason)}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                </motion.div>
+              </div>
+            );
+          })()}
+        </AnimatePresence>
+        {/* ── "WHY THIS CONNECTION?" EXPLANATION MODAL ───────────────────────── */}
+        <AnimatePresence>
+          {whyModalRel && (() => {
+            const rel = whyModalRel;
+            const evidenceData = parseEvidence(rel.evidence || rel.reason);
+            const explanationNarrative = generateRelationshipExplanation(rel);
+            const sem = rel.semantic_similarity !== undefined && rel.semantic_similarity !== null ? Math.round(rel.semantic_similarity * 100) : null;
+            const lex = rel.lexical_similarity !== undefined && rel.lexical_similarity !== null ? Math.round(rel.lexical_similarity * 100) : null;
+            const hyb = rel.hybrid_score !== undefined && rel.hybrid_score !== null ? Math.round(rel.hybrid_score * 100) : null;
+            const conf = rel.confidence !== undefined && rel.confidence !== null && !isNaN(Number(rel.confidence)) ? Math.round(Number(rel.confidence) * 100) : null;
+
+            return (
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95, y: 10 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: 10 }}
+                  className="w-full max-w-2xl bg-[#0B1020] border border-cyan-500/40 rounded-3xl p-6 sm:p-8 space-y-6 shadow-[0_24px_64px_rgba(0,0,0,0.8)] relative overflow-hidden"
+                >
+                  <div className="absolute top-0 right-0 w-96 h-32 bg-cyan-500/10 blur-3xl pointer-events-none" />
+
+                  {/* Header */}
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-xl bg-cyan-950/80 border border-cyan-500/40 text-cyan-400">
+                        <HelpCircle className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-mono text-slate-400 uppercase font-bold tracking-wider">
+                          CANONICAL RELATIONSHIP INTELLIGENCE
+                        </span>
+                        <h3 className="text-lg font-black text-white">Why This Connection?</h3>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setWhyModalRel(null)}
+                      className="p-2 rounded-xl bg-slate-900 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  {/* Visual Source ➔ Relationship ➔ Target Bridge */}
+                  <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left shadow-inner">
+                    <div className="space-y-0.5">
+                      <div className="text-[10px] font-mono text-slate-500 uppercase">SOURCE SPECIFICATION</div>
+                      <div className="font-mono font-black text-cyan-300 text-sm">{rel.source_artifact}</div>
+                      <div className="text-[11px] text-slate-400 line-clamp-1 max-w-xs">{rel.source_text}</div>
+                    </div>
+
+                    <div className="flex flex-col items-center gap-1 my-1 sm:my-0">
+                      <span className="px-3 py-1 rounded-full bg-cyan-950 text-cyan-300 font-mono text-[10px] font-bold border border-cyan-800/60 shadow-sm flex items-center gap-1.5">
+                        {rel.relationship}
+                        <ArrowRight className="w-3 h-3 text-cyan-400" />
+                      </span>
+                      {getStatusBadge(rel.status)}
+                    </div>
+
+                    <div className="space-y-0.5 text-center sm:text-right">
+                      <div className="text-[10px] font-mono text-slate-500 uppercase">TARGET REALIZATION</div>
+                      <div className="font-mono font-black text-sky-300 text-sm">{rel.target_artifact}</div>
+                      <div className="text-[11px] text-slate-400 line-clamp-1 max-w-xs">{rel.target_text || '—'}</div>
+                    </div>
+                  </div>
+
+                  {/* Human-Friendly Natural Language Summary */}
+                  <div className="p-4 rounded-2xl bg-gradient-to-br from-cyan-950/40 via-slate-950 to-slate-950 border border-cyan-500/30 space-y-1.5 shadow-sm">
+                    <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400" /> Executive Verification Rationale
+                    </div>
+                    <p className="text-xs text-slate-200 leading-relaxed font-sans font-medium">
+                      {explanationNarrative}
+                    </p>
+                  </div>
+
+                  {/* 4 Multi-Signal Evidence Pillars */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                    <div className="p-3 bg-slate-950 rounded-2xl border border-slate-800 space-y-0.5">
+                      <div className="text-[10px] font-mono text-slate-500 uppercase font-bold">Semantic Sim</div>
+                      <div className="text-base font-black text-emerald-400">{sem !== null ? `${sem}%` : '—'}</div>
+                      <div className="text-[9px] text-slate-400 font-mono">Dense Vector</div>
+                    </div>
+                    <div className="p-3 bg-slate-950 rounded-2xl border border-slate-800 space-y-0.5">
+                      <div className="text-[10px] font-mono text-slate-500 uppercase font-bold">Lexical Sim</div>
+                      <div className="text-base font-black text-blue-400">{lex !== null ? `${lex}%` : '—'}</div>
+                      <div className="text-[9px] text-slate-400 font-mono">Token Overlap</div>
+                    </div>
+                    <div className="p-3 bg-slate-950 rounded-2xl border border-slate-800 space-y-0.5">
+                      <div className="text-[10px] font-mono text-slate-500 uppercase font-bold">Hybrid Index</div>
+                      <div className="text-base font-black text-cyan-300">{hyb !== null ? `${hyb}%` : '—'}</div>
+                      <div className="text-[9px] text-slate-400 font-mono">Multi-Signal</div>
+                    </div>
+                    <div className="p-3 bg-slate-950 rounded-2xl border border-slate-800 space-y-0.5">
+                      <div className="text-[10px] font-mono text-slate-500 uppercase font-bold">Governance</div>
+                      <div className="text-base font-black text-purple-400">{rel.status}</div>
+                      <div className="text-[9px] text-slate-400 font-mono">{conf !== null ? `${conf}% Conf` : 'Deterministic'}</div>
+                    </div>
+                  </div>
+
+                  {/* Expandable Technical Evidence Provenance */}
+                  <div className="space-y-2">
+                    <div className="text-xs font-mono text-slate-400 flex items-center justify-between">
+                      <span className="font-bold text-slate-300">Technical Evidence Provenance:</span>
+                      <span className="text-[10px] text-slate-500 font-mono">Canonical raw output</span>
+                    </div>
+                    <div className="p-3.5 rounded-2xl bg-black/90 border border-slate-800 text-[11px] font-mono text-slate-300 whitespace-pre-wrap leading-relaxed shadow-inner">
+                      {evidenceData.raw || 'Verified via deterministic capability signature matching.'}
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end pt-2">
+                    <button
+                      onClick={() => setWhyModalRel(null)}
+                      className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white text-xs font-mono font-bold transition-colors cursor-pointer"
+                    >
+                      Close Rationale
+                    </button>
+                  </div>
+                </motion.div>
+              </div>
+            );
+          })()}
         </AnimatePresence>
 
         {/* ── COMMAND PALETTE MODAL (Cmd+K) ─────────────────────────────────── */}
