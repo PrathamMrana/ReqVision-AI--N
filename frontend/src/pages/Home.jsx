@@ -102,10 +102,10 @@ export default function Home() {
   // Pipeline Data Scenarios with Rich Layered Color Identity
   const pipelineScenarios = {
     nominal: {
-      title: "End-to-End Verified Trace",
-      badge: "VERIFIED CHAIN",
+      title: "End-to-End Verified Chain",
+      badge: "100% VERIFIED",
       badgeColor: "bg-emerald-950/80 text-emerald-300 border-emerald-500/40",
-      description: "A complete feature flow where the business goal connects to system specifications, code capabilities, and automated tests with zero gaps.",
+      description: "Business goals connect to specifications, capabilities, and automated tests with complete verification.",
       nodes: [
         {
           id: "PRD",
@@ -155,9 +155,9 @@ export default function Home() {
     },
     gap: {
       title: "Silent Test Gap Intercepted",
-      badge: "QA RADAR ACTIVE",
+      badge: "QA BLINDSPOT CAUGHT",
       badgeColor: "bg-amber-950/80 text-amber-300 border-amber-500/40",
-      description: "The Risk Radar surfaces a user story that exists in code capabilities but has ZERO mapped automated tests in the test suite.",
+      description: "The Risk Radar surfaces a user story that exists in code capabilities but has ZERO mapped automated tests in CI/CD.",
       nodes: [
         {
           id: "PRD",
@@ -410,9 +410,9 @@ export default function Home() {
             transition={{ delay: 0.05 }}
             className="text-5xl sm:text-7xl lg:text-[88px] font-black tracking-[-0.04em] text-white leading-[1.02]"
           >
-            Software Architecture, <br />
+            Trace Every Thought. <br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-zinc-200 to-violet-300 drop-shadow-[0_0_40px_rgba(255,255,255,0.25)]">
-              Made Visible.
+              Verify Every Line.
             </span>
           </motion.h1>
           
@@ -423,7 +423,7 @@ export default function Home() {
             transition={{ delay: 0.1 }}
             className="mt-7 text-base sm:text-lg md:text-xl text-zinc-300 leading-relaxed max-w-3xl mx-auto font-normal font-sans"
           >
-            ReqVision AI transforms scattered specifications, user stories, and test suites into a living, interactive knowledge graph. Automatically discover cross-document relationships, uncover silent test gaps, and model change impacts in real time.
+            ReqVision AI weaves your scattered PRDs, specs, user stories, and test suites into a living, intelligent neural web. Instant traceability. Zero blind spots.
           </motion.p>
 
           {/* Action CTAs */}
