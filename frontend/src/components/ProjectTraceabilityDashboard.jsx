@@ -58,10 +58,27 @@ function HealthGauge({ score, grade, size = 104, strokeWidth = 8 }) {
   );
 }
 
+// Human-readable evidence formatter: translates raw bracketed action lists into clean labels
+function formatReadableEvidence(evidenceStr) {
+  if (!evidenceStr || typeof evidenceStr !== 'string') return '';
+  
+  // Replace raw action arrays like [approve, search] or [cancel] or [capture] with readable labels
+  return evidenceStr.replace(/\[([a-zA-Z0-9_,\s-]+)\]/g, (match, inner) => {
+    // If it looks like an action/concept list
+    const items = inner.split(',').map(s => s.trim()).filter(Boolean);
+    if (items.length > 0 && items.every(it => /^[a-z_]+$/i.test(it))) {
+      return items.map(it => it.replace(/_/g, ' ')).join(', ');
+    }
+    return match;
+  });
+}
+
 // Progressive Disclosure Evidence Parser
 function parseEvidence(evidenceStr) {
   if (!evidenceStr) return { chips: [], narrative: '', raw: '' };
-  const parts = evidenceStr.split('|').map(p => p.trim()).filter(Boolean);
+  const raw = evidenceStr;
+  const cleaned = formatReadableEvidence(evidenceStr);
+  const parts = cleaned.split('|').map(p => p.trim()).filter(Boolean);
   const chips = [];
   const narrativeParts = [];
   
@@ -80,8 +97,8 @@ function parseEvidence(evidenceStr) {
 
   return {
     chips,
-    narrative: narrativeParts.join(' • ') || evidenceStr,
-    raw: evidenceStr
+    narrative: narrativeParts.join(' • ') || cleaned,
+    raw
   };
 }
 
@@ -994,9 +1011,11 @@ export default function ProjectTraceabilityDashboard({ result }) {
                                         <span>Multi-Factor Semantic & Behavioral Verification Lab</span>
                                       </div>
                                       <div className="flex items-center gap-4">
-                                        <span className="text-slate-400">
-                                          Decision Confidence: <strong className="text-white font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-800">{row.confidence ? (row.confidence * 100).toFixed(1) + '%' : '100%'}</strong>
-                                        </span>
+                                        {row.confidence !== undefined && row.confidence !== null && !isNaN(Number(row.confidence)) && (
+                                          <span className="text-slate-400">
+                                            Decision Confidence: <strong className="text-white font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-800">{(Number(row.confidence) * 100).toFixed(1)}%</strong>
+                                          </span>
+                                        )}
                                         <button
                                           onClick={() => toggleRawDiagnostic(idx)}
                                           className="text-[11px] text-cyan-400 hover:text-cyan-300 underline font-mono cursor-pointer flex items-center gap-1"
@@ -1759,7 +1778,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
                 <span>AUDIT & COMPLIANCE SPECIFICATION</span>
               </div>
               <h1 className="text-3xl font-black tracking-tight text-slate-950">
-                Software Intelligence Master Dossier
+                ReqVision AI | Software Intelligence & Cross-Document Traceability Report
               </h1>
               <p className="text-xs text-slate-600 font-medium">
                 Comprehensive Multi-Tier Requirements Traceability, Behavioral Verification & Change Impact Audit
@@ -1962,12 +1981,14 @@ export default function ProjectTraceabilityDashboard({ result }) {
                     </span>
                   </td>
                   <td className="p-2 align-top text-[11px] font-mono leading-relaxed bg-slate-50/50">
-                    <div className="text-slate-900 font-medium">{row.evidence || row.reason || 'Verified through deterministic capability signature matching.'}</div>
+                    <div className="text-slate-900 font-medium">{formatReadableEvidence(row.evidence || row.reason) || 'Verified through deterministic capability signature matching.'}</div>
                     <div className="text-slate-600 mt-1 text-[10px] pt-0.5 border-t border-slate-200 flex flex-wrap gap-x-3">
                       <span>Semantic Sim: <strong>{row.semantic_similarity !== undefined && row.semantic_similarity !== null ? (row.semantic_similarity * 100).toFixed(0) + '%' : '—'}</strong></span>
                       <span>Lexical Sim: <strong>{row.lexical_similarity !== undefined && row.lexical_similarity !== null ? (row.lexical_similarity * 100).toFixed(0) + '%' : '—'}</strong></span>
                       <span>Hybrid Score: <strong className="text-cyan-800">{row.hybrid_score !== undefined && row.hybrid_score !== null ? (row.hybrid_score * 100).toFixed(0) + '%' : '—'}</strong></span>
-                      {row.confidence !== undefined && <span>Confidence: <strong>{(row.confidence * 100).toFixed(0)}%</strong></span>}
+                      {row.confidence !== undefined && row.confidence !== null && !isNaN(Number(row.confidence)) && (
+                        <span>Confidence: <strong>{(Number(row.confidence) * 100).toFixed(0)}%</strong></span>
+                      )}
                     </div>
                   </td>
                 </tr>
