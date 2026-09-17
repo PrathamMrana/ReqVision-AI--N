@@ -515,7 +515,7 @@ def find_candidate_relationships(
                 "intent_score": round(intent_val, 4),
                 "semantic_enabled": _sem_available,
                 "confidence": "High",
-                "evidence": f"{polarity_reason} | Semantic: {sem_score:.2f} | Hybrid: {hybrid:.2f}"
+                "evidence": f"{polarity_reason} | Semantic: {f'{sem_score:.2f}' if sem_score is not None else 'N/A'} | Hybrid: {hybrid:.2f}"
             })
             continue
 
@@ -527,7 +527,7 @@ def find_candidate_relationships(
             composite_score = (hybrid * 0.70) + (action_score * 0.15) + (entity_score * 0.15)
 
         evidence_str = (
-            f"Semantic: {sem_score:.2f} | Lexical: {lex_score:.2f} | Hybrid: {hybrid:.2f} | "
+            f"Semantic: {f'{sem_score:.2f}' if sem_score is not None else 'N/A'} | Lexical: {lex_score:.2f} | Hybrid: {hybrid:.2f} | "
             f"{action_reason} | {entity_reason} | {lex_evidence}"
             + (f" | {numeric_reason}" if numeric_reason else "")
             + (f" | {extension_reason}" if is_extension else "")
