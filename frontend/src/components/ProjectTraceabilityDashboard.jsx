@@ -6,9 +6,82 @@ import {
   Shield, Cpu, Zap, Compass, BarChart3, ChevronDown, Eye, Terminal,
   Sliders, AlertOctagon, HelpCircle, CornerDownRight, ExternalLink,
   Maximize2, Minimize2, RefreshCw, Copy, CheckCheck, ListFilter,
-  Workflow, ArrowUpRight, Crosshair, Printer
+  Workflow, ArrowUpRight, Crosshair, Printer, ArrowRightCircle,
+  FileCheck2, ShieldCheck, CheckCircle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+
+// Circular SVG Progress Gauge for the 5-Second Executive Health Score
+function HealthGauge({ score, grade }) {
+  const radius = 40;
+  const circumference = 2 * Math.PI * radius;
+  const safeScore = Math.min(100, Math.max(0, score || 0));
+  const strokeDashoffset = circumference - (safeScore / 100) * circumference;
+  
+  const strokeColor = safeScore >= 85 ? '#10B981' : safeScore >= 70 ? '#06B6D4' : safeScore >= 50 ? '#F59E0B' : '#F43F5E';
+  const glowColor = safeScore >= 85 ? 'rgba(16, 185, 129, 0.4)' : safeScore >= 70 ? 'rgba(6, 182, 212, 0.4)' : safeScore >= 50 ? 'rgba(245, 158, 11, 0.4)' : 'rgba(244, 63, 94, 0.4)';
+
+  return (
+    <div className="relative flex items-center justify-center shrink-0">
+      <svg className="w-24 h-24 sm:w-28 sm:h-28 transform -rotate-90">
+        <circle
+          cx="56"
+          cy="56"
+          r={radius}
+          stroke="rgba(255, 255, 255, 0.08)"
+          strokeWidth="7"
+          fill="transparent"
+        />
+        <circle
+          cx="56"
+          cy="56"
+          r={radius}
+          stroke={strokeColor}
+          strokeWidth="7"
+          strokeDasharray={circumference}
+          strokeDashoffset={strokeDashoffset}
+          strokeLinecap="round"
+          fill="transparent"
+          style={{
+            filter: `drop-shadow(0 0 8px ${glowColor})`,
+            transition: 'stroke-dashoffset 1s ease-in-out'
+          }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className="text-2xl sm:text-3xl font-black text-white tracking-tight">{safeScore}</span>
+        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Grade {grade}</span>
+      </div>
+    </div>
+  );
+}
+
+// Progressive Disclosure Evidence Parser
+function parseEvidence(evidenceStr) {
+  if (!evidenceStr) return { chips: [], narrative: '', raw: '' };
+  const parts = evidenceStr.split('|').map(p => p.trim()).filter(Boolean);
+  const chips = [];
+  const narrativeParts = [];
+  
+  parts.forEach(part => {
+    const colonIdx = part.indexOf(':');
+    if (colonIdx > 0) {
+      const key = part.slice(0, colonIdx).trim();
+      const val = part.slice(colonIdx + 1).trim();
+      if (key.split(' ').length <= 3 && val.length <= 45) {
+        chips.push({ key, val });
+        return;
+      }
+    }
+    narrativeParts.push(part);
+  });
+
+  return {
+    chips,
+    narrative: narrativeParts.join(' • ') || evidenceStr,
+    raw: evidenceStr
+  };
+}
 
 export default function ProjectTraceabilityDashboard({ result }) {
   // Navigation tabs: 'overview' | 'matrix' | 'graph' | 'chains' | 'impact' | 'quality'
@@ -20,6 +93,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
   const [layerFilter, setLayerFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedRows, setExpandedRows] = useState({});
+  const [showRawDiagnostic, setShowRawDiagnostic] = useState({});
   const [copiedId, setCopiedId] = useState(null);
 
   // Slide-over Drawer State
@@ -142,7 +216,12 @@ export default function ProjectTraceabilityDashboard({ result }) {
     setExpandedRows(prev => ({ ...prev, [idx]: !prev[idx] }));
   };
 
+  const toggleRawDiagnostic = (idx) => {
+    setShowRawDiagnostic(prev => ({ ...prev, [idx]: !prev[idx] }));
+  };
+
   const copyToClipboard = (text, id) => {
+    if (!text) return;
     navigator.clipboard.writeText(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
@@ -158,44 +237,56 @@ export default function ProjectTraceabilityDashboard({ result }) {
     }
   };
 
+  // Status Badge with Pulsing Micro-Dot
   const getStatusBadge = (status) => {
     switch (status) {
       case 'MATCHED':
         return (
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 w-fit shadow-sm shadow-emerald-500/10">
-            <CheckCircle2 className="w-3.5 h-3.5" /> MATCHED
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 shadow-[0_0_12px_rgba(16,185,129,0.15)] whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            MATCHED
           </span>
         );
       case 'PARTIAL':
         return (
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-amber-500/10 text-amber-300 border border-amber-500/30 flex items-center gap-1.5 w-fit shadow-sm shadow-amber-500/10">
-            <AlertTriangle className="w-3.5 h-3.5" /> PARTIAL
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-amber-500/10 text-amber-300 border border-amber-500/30 shadow-[0_0_12px_rgba(245,158,11,0.15)] whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+            PARTIAL
           </span>
         );
       case 'CONFLICT':
         return (
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-rose-500/10 text-rose-400 border border-rose-500/30 flex items-center gap-1.5 w-fit shadow-sm shadow-rose-500/10">
-            <AlertCircle className="w-3.5 h-3.5" /> CONFLICT
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-rose-500/10 text-rose-400 border border-rose-500/30 shadow-[0_0_12px_rgba(244,63,94,0.2)] whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
+            CONFLICT
           </span>
         );
       case 'UNMAPPED':
       default:
         return (
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-slate-800 text-slate-400 border border-slate-700 flex items-center gap-1.5 w-fit">
-            <X className="w-3.5 h-3.5" /> UNMAPPED
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-medium bg-slate-800/80 text-slate-400 border border-slate-700/60 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+            UNMAPPED
           </span>
         );
     }
   };
 
+  // Directional Relationship Badge
   const getRelBadge = (rel) => {
     switch (rel) {
-      case 'TRACEABLE_TO': return 'bg-blue-500/10 text-blue-300 border-blue-500/30';
-      case 'IMPLEMENTED_BY': return 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30';
-      case 'REALIZED_BY': return 'bg-purple-500/10 text-purple-300 border-purple-500/30';
-      case 'VERIFIED_BY': return 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30';
-      case 'AFFECTS': return 'bg-rose-500/10 text-rose-300 border-rose-500/30';
-      default: return 'bg-slate-800 text-slate-400 border-slate-700';
+      case 'TRACEABLE_TO': 
+        return 'bg-blue-500/10 text-blue-300 border-blue-500/30 shadow-blue-500/10';
+      case 'IMPLEMENTED_BY': 
+        return 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30 shadow-cyan-500/10';
+      case 'REALIZED_BY': 
+        return 'bg-purple-500/10 text-purple-300 border-purple-500/30 shadow-purple-500/10';
+      case 'VERIFIED_BY': 
+        return 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30 shadow-emerald-500/10';
+      case 'AFFECTS': 
+        return 'bg-rose-500/10 text-rose-300 border-rose-500/30 shadow-rose-500/10';
+      default: 
+        return 'bg-slate-800/80 text-slate-400 border-slate-700/60';
     }
   };
 
@@ -213,7 +304,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
   }, [allArtifacts]);
 
   return (
-    <div className="bg-[#070B14] min-h-screen py-6 text-slate-100 font-sans selection:bg-cyan-500/30">
+    <div className="bg-[#070B14] min-h-screen py-6 text-slate-100 font-sans selection:bg-cyan-500/30 antialiased">
       
       {/* ══════════════════════════════════════════════════════════════════════════ */}
       {/* ── INTERACTIVE APP SCREEN (HIDDEN ON PRINT) ─────────────────────────── */}
@@ -221,134 +312,216 @@ export default function ProjectTraceabilityDashboard({ result }) {
       <div className="max-w-[1560px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6 print:hidden">
 
         {/* ── TOP BAR / COMMAND HEADER ────────────────────────────────────────── */}
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 p-6 rounded-3xl bg-[#0D1527]/90 backdrop-blur-2xl border border-slate-800/80 shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="flex h-2.5 w-2.5 relative">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-              </span>
-              <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-400">ENGINE ACTIVE</span>
-              <span className="text-slate-700">•</span>
-              <span className="text-xs font-mono text-cyan-400 bg-cyan-950/40 px-2 py-0.5 rounded-full border border-cyan-800/40">{semanticModel}</span>
-              <span className="text-slate-700">•</span>
-              <span className="text-xs font-mono text-slate-300 capitalize">{analysisMode.replace(/_/g, ' ')}</span>
+        <div className="relative overflow-hidden rounded-3xl bg-[#0B1020]/90 backdrop-blur-2xl border border-white/[0.08] border-t-white/[0.16] shadow-[0_12px_40px_rgba(0,0,0,0.6)] p-6 transition-all">
+          <div className="absolute top-0 right-0 w-96 h-48 bg-gradient-to-bl from-cyan-500/10 via-indigo-500/5 to-transparent blur-2xl pointer-events-none" />
+          
+          <div className="relative flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="flex h-2.5 w-2.5 relative">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                </span>
+                <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-400">PRODUCTION ENGINE ACTIVE</span>
+                <span className="text-slate-700">•</span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-mono text-cyan-400 bg-cyan-950/50 px-2.5 py-0.5 rounded-full border border-cyan-800/50 shadow-sm">
+                  <Sparkles className="w-3 h-3 text-cyan-400" />
+                  {semanticModel}
+                </span>
+                <span className="text-slate-700">•</span>
+                <span className="text-xs font-mono text-slate-300 capitalize">{analysisMode.replace(/_/g, ' ')}</span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight flex items-center gap-3">
+                ReqVision AI <span className="text-slate-700 font-light">/</span> <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-sky-200 to-indigo-300">Software Intelligence Platform</span>
+              </h1>
             </div>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight flex items-center gap-3">
-              ReqVision AI <span className="text-slate-700 font-light">/</span> <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-indigo-400">Software Intelligence Platform</span>
-            </h1>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
-            {/* Command Palette Trigger */}
-            <button
-              onClick={() => setIsCommandOpen(true)}
-              className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700/60 hover:border-cyan-500/60 text-slate-300 text-xs font-mono transition-all shadow-inner hover:shadow-cyan-500/10 w-full sm:w-auto justify-between cursor-pointer"
-            >
-              <span className="flex items-center gap-2"><Search className="w-4 h-4 text-cyan-400" /> Search Intelligence Graph...</span>
-              <kbd className="px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] text-slate-400">⌘K</kbd>
-            </button>
+            <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+              {/* Command Palette Trigger */}
+              <button
+                onClick={() => setIsCommandOpen(true)}
+                className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-900/80 border border-slate-700/60 hover:border-cyan-500/60 hover:bg-slate-800/80 text-slate-300 text-xs font-mono transition-all shadow-inner hover:shadow-[0_0_15px_rgba(6,182,212,0.15)] w-full sm:w-auto justify-between cursor-pointer"
+              >
+                <span className="flex items-center gap-2"><Search className="w-4 h-4 text-cyan-400" /> Search Intelligence Graph...</span>
+                <kbd className="px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] text-slate-400 font-mono">⌘K</kbd>
+              </button>
 
-            {/* Executive Print / PDF Export */}
-            <button
-              onClick={() => window.print()}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-600 via-sky-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs shadow-lg shadow-cyan-600/25 transition-all cursor-pointer whitespace-nowrap"
-            >
-              <Download className="w-4 h-4" /> Export Complete Intelligence Dossier (PDF)
-            </button>
+              {/* Executive Print / PDF Export */}
+              <button
+                onClick={() => window.print()}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-600 via-sky-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs shadow-[0_8px_20px_rgba(6,182,212,0.25)] hover:shadow-[0_8px_25px_rgba(6,182,212,0.4)] transition-all cursor-pointer whitespace-nowrap"
+              >
+                <Download className="w-4 h-4" /> Export Complete Intelligence Dossier (PDF)
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* ── INTELLIGENCE SUMMARY KPI CARDS ─────────────────────────────────── */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+        {/* ── 5-SECOND HEALTH HERO & INTELLIGENCE COCKPIT RIBBON ───────────────── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           
-          {/* Health Score Card */}
+          {/* Featured Software Health Score Hero Card (4 cols on lg) */}
           <div 
             onClick={() => setActiveTab('overview')}
-            className={`p-4 rounded-3xl border transition-all cursor-pointer ${activeTab === 'overview' ? 'bg-cyan-950/30 border-cyan-500/50 shadow-lg shadow-cyan-500/15' : 'bg-[#0D1527]/70 border-slate-800/80 hover:border-slate-700'}`}
+            className={`lg:col-span-4 p-5 rounded-3xl border transition-all cursor-pointer relative overflow-hidden group ${
+              activeTab === 'overview' 
+                ? 'bg-gradient-to-br from-cyan-950/40 via-[#0B1020] to-[#070B14] border-cyan-500/50 shadow-[0_12px_32px_rgba(6,182,212,0.2)]' 
+                : 'bg-[#0B1020]/80 border-white/[0.08] hover:border-slate-700 hover:shadow-[0_12px_32px_rgba(0,0,0,0.4)]'
+            }`}
           >
-            <div className="flex items-center justify-between text-xs font-mono text-slate-400 mb-1.5">
-              <span className="flex items-center gap-1.5"><Shield className="w-4 h-4 text-cyan-400" /> HEALTH</span>
-              <span className={`font-bold px-2 py-0.5 rounded-full text-[10px] ${healthScore.overall_score >= 80 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'bg-amber-500/20 text-amber-400 border border-amber-500/40'}`}>
+            <div className="flex items-center justify-between text-xs font-mono text-slate-400 mb-2">
+              <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-cyan-400">
+                <ShieldCheck className="w-4 h-4 text-cyan-400" /> SOFTWARE HEALTH INDEX
+              </span>
+              <span className={`font-mono font-bold px-2.5 py-0.5 rounded-full text-[11px] shadow-sm ${
+                healthScore.overall_score >= 80 
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-emerald-500/10' 
+                  : 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-amber-500/10'
+              }`}>
                 Grade {healthScore.grade}
               </span>
             </div>
-            <div className="text-3xl font-black text-white">{healthScore.overall_score}<span className="text-xs text-slate-500 font-normal">/100</span></div>
-            <div className="text-[11px] text-cyan-400/80 font-mono mt-1">Multi-signal Index</div>
+
+            <div className="flex items-center gap-5 mt-3">
+              <HealthGauge score={healthScore.overall_score} grade={healthScore.grade} />
+              
+              <div className="space-y-1.5 flex-1 min-w-0">
+                <div className="text-sm sm:text-base font-bold text-white tracking-tight truncate">
+                  {healthScore.overall_score >= 80 ? 'Optimal Architecture Stability' : 'Specification Drift Detected'}
+                </div>
+                <div className="text-[11px] text-slate-400 font-mono line-clamp-2 leading-relaxed">
+                  Composite rating calculated across multi-signal traceability, verification coverage & conflict stability.
+                </div>
+                <div className="pt-1 flex items-center gap-2">
+                  <span className="text-[10px] font-mono text-cyan-300 bg-cyan-950/60 px-2 py-0.5 rounded-md border border-cyan-800/40">
+                    Traceability: {summary.coverage_percentage || 0}%
+                  </span>
+                  <span className="text-[10px] font-mono text-emerald-300 bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-800/40">
+                    QA: {testIntelligence.verification_rate}
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* Traceability Completeness */}
-          <div 
-            onClick={() => { setActiveTab('matrix'); setStatusFilter('All'); }}
-            className={`p-4 rounded-3xl border transition-all cursor-pointer ${activeTab === 'matrix' ? 'bg-blue-950/30 border-blue-500/50 shadow-lg shadow-blue-500/15' : 'bg-[#0D1527]/70 border-slate-800/80 hover:border-slate-700'}`}
-          >
-            <div className="flex items-center justify-between text-xs font-mono text-slate-400 mb-1.5">
-              <span className="flex items-center gap-1.5"><Layers className="w-4 h-4 text-blue-400" /> TRACEABILITY</span>
-            </div>
-            <div className="text-3xl font-black text-white">{summary.coverage_percentage || 0}<span className="text-xs text-slate-500 font-normal">%</span></div>
-            <div className="text-[11px] text-blue-400/80 font-mono mt-1">{summary.total_relationships || matrix.length} verified links</div>
-          </div>
+          {/* 5 Supporting KPI Cockpit Cards (8 cols on lg) */}
+          <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
 
-          {/* Verification Coverage */}
-          <div 
-            onClick={() => setActiveTab('quality')}
-            className={`p-4 rounded-3xl border transition-all cursor-pointer ${activeTab === 'quality' ? 'bg-emerald-950/30 border-emerald-500/50 shadow-lg shadow-emerald-500/15' : 'bg-[#0D1527]/70 border-slate-800/80 hover:border-slate-700'}`}
-          >
-            <div className="flex items-center justify-between text-xs font-mono text-slate-400 mb-1.5">
-              <span className="flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 text-emerald-400" /> VERIFIED</span>
+            {/* Traceability Completeness */}
+            <div 
+              onClick={() => { setActiveTab('matrix'); setStatusFilter('All'); }}
+              className={`p-4 rounded-3xl border transition-all cursor-pointer flex flex-col justify-between ${
+                activeTab === 'matrix' 
+                  ? 'bg-blue-950/30 border-blue-500/50 shadow-lg shadow-blue-500/15' 
+                  : 'bg-[#0B1020]/80 border-white/[0.08] hover:border-slate-700'
+              }`}
+            >
+              <div className="flex items-center justify-between text-xs font-mono text-slate-400 mb-1">
+                <span className="flex items-center gap-1.5 uppercase tracking-wider text-[11px]"><Layers className="w-3.5 h-3.5 text-blue-400" /> TRACEABILITY</span>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-black text-white">{summary.coverage_percentage || 0}<span className="text-xs text-slate-500 font-normal">%</span></div>
+                <div className="text-[11px] text-blue-400/90 font-mono mt-0.5">{summary.total_relationships || matrix.length} verified links</div>
+              </div>
+              <div className="w-full bg-slate-800/80 rounded-full h-1 mt-2.5">
+                <div className="bg-blue-500 h-1 rounded-full shadow-[0_0_6px_rgba(59,130,246,0.6)]" style={{ width: `${summary.coverage_percentage || 0}%` }}></div>
+              </div>
             </div>
-            <div className="text-3xl font-black text-emerald-400">{testIntelligence.verification_rate}</div>
-            <div className="text-[11px] text-emerald-400/80 font-mono mt-1">{testIntelligence.verified_stories_count}/{testIntelligence.total_stories_count} stories tested</div>
-          </div>
 
-          {/* Risk Radar & Conflicts */}
-          <div 
-            onClick={() => { setActiveTab('overview'); }}
-            className="p-4 rounded-3xl bg-[#0D1527]/70 border border-slate-800/80 hover:border-slate-700 transition-all cursor-pointer"
-          >
-            <div className="flex items-center justify-between text-xs font-mono text-slate-400 mb-1.5">
-              <span className="flex items-center gap-1.5"><ShieldAlert className="w-4 h-4 text-rose-400" /> RISKS & GAPS</span>
-              {topConflicts.length > 0 && <span className="bg-rose-500/20 text-rose-400 px-1.5 py-0.2 rounded-full text-[10px] font-bold border border-rose-500/40">!</span>}
+            {/* Verification Coverage */}
+            <div 
+              onClick={() => setActiveTab('quality')}
+              className={`p-4 rounded-3xl border transition-all cursor-pointer flex flex-col justify-between ${
+                activeTab === 'quality' 
+                  ? 'bg-emerald-950/30 border-emerald-500/50 shadow-lg shadow-emerald-500/15' 
+                  : 'bg-[#0B1020]/80 border-white/[0.08] hover:border-slate-700'
+              }`}
+            >
+              <div className="flex items-center justify-between text-xs font-mono text-slate-400 mb-1">
+                <span className="flex items-center gap-1.5 uppercase tracking-wider text-[11px]"><CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> VERIFIED</span>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-black text-emerald-400">{testIntelligence.verification_rate}</div>
+                <div className="text-[11px] text-emerald-400/90 font-mono mt-0.5">{testIntelligence.verified_stories_count}/{testIntelligence.total_stories_count} stories tested</div>
+              </div>
+              <div className="w-full bg-slate-800/80 rounded-full h-1 mt-2.5">
+                <div className="bg-emerald-500 h-1 rounded-full shadow-[0_0_6px_rgba(16,185,129,0.6)]" style={{ width: testIntelligence.verification_rate || '0%' }}></div>
+              </div>
             </div>
-            <div className="text-3xl font-black text-rose-400">{riskRadar.length}</div>
-            <div className="text-[11px] text-slate-400 font-mono mt-1">{topConflicts.length} conflicts, {topUnmapped.length} gaps</div>
-          </div>
 
-          {/* Change Impact */}
-          <div 
-            onClick={() => setActiveTab('impact')}
-            className={`p-4 rounded-3xl border transition-all cursor-pointer ${activeTab === 'impact' ? 'bg-amber-950/30 border-amber-500/50 shadow-lg shadow-amber-500/15' : 'bg-[#0D1527]/70 border-slate-800/80 hover:border-slate-700'}`}
-          >
-            <div className="flex items-center justify-between text-xs font-mono text-slate-400 mb-1.5">
-              <span className="flex items-center gap-1.5"><GitPullRequest className="w-4 h-4 text-amber-400" /> BLAST RADIUS</span>
+            {/* Risk Radar & Conflicts */}
+            <div 
+              onClick={() => { setActiveTab('overview'); }}
+              className="p-4 rounded-3xl bg-[#0B1020]/80 border border-white/[0.08] hover:border-slate-700 transition-all cursor-pointer flex flex-col justify-between"
+            >
+              <div className="flex items-center justify-between text-xs font-mono text-slate-400 mb-1">
+                <span className="flex items-center gap-1.5 uppercase tracking-wider text-[11px]"><ShieldAlert className="w-3.5 h-3.5 text-rose-400" /> RISKS & GAPS</span>
+                {topConflicts.length > 0 && <span className="bg-rose-500/20 text-rose-400 px-1.5 py-0.2 rounded-full text-[10px] font-bold border border-rose-500/40">!</span>}
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-black text-rose-400">{riskRadar.length}</div>
+                <div className="text-[11px] text-slate-400 font-mono mt-0.5">{topConflicts.length} conflicts, {topUnmapped.length} gaps</div>
+              </div>
+              <div className="w-full bg-slate-800/80 rounded-full h-1 mt-2.5">
+                <div className="bg-rose-500 h-1 rounded-full shadow-[0_0_6px_rgba(244,63,94,0.6)]" style={{ width: `${Math.min(100, riskRadar.length * 20)}%` }}></div>
+              </div>
             </div>
-            <div className="text-3xl font-black text-amber-400">{changeImpactSummary.active_change_impacts}</div>
-            <div className="text-[11px] text-amber-400/80 font-mono mt-1">{changeImpactSummary.total_change_requests} CRs analyzed</div>
-          </div>
 
-          {/* Total Artifacts & Layers */}
-          <div 
-            onClick={() => setActiveTab('graph')}
-            className={`p-4 rounded-3xl border transition-all cursor-pointer ${activeTab === 'graph' ? 'bg-purple-950/30 border-purple-500/50 shadow-lg shadow-purple-500/15' : 'bg-[#0D1527]/70 border-slate-800/80 hover:border-slate-700'}`}
-          >
-            <div className="flex items-center justify-between text-xs font-mono text-slate-400 mb-1.5">
-              <span className="flex items-center gap-1.5"><Database className="w-4 h-4 text-purple-400" /> ARTIFACTS</span>
+            {/* Change Impact Blast Radius */}
+            <div 
+              onClick={() => setActiveTab('impact')}
+              className={`p-4 rounded-3xl border transition-all cursor-pointer flex flex-col justify-between ${
+                activeTab === 'impact' 
+                  ? 'bg-amber-950/30 border-amber-500/50 shadow-lg shadow-amber-500/15' 
+                  : 'bg-[#0B1020]/80 border-white/[0.08] hover:border-slate-700'
+              }`}
+            >
+              <div className="flex items-center justify-between text-xs font-mono text-slate-400 mb-1">
+                <span className="flex items-center gap-1.5 uppercase tracking-wider text-[11px]"><GitPullRequest className="w-3.5 h-3.5 text-amber-400" /> BLAST RADIUS</span>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-black text-amber-400">{changeImpactSummary.active_change_impacts}</div>
+                <div className="text-[11px] text-amber-400/90 font-mono mt-0.5">{changeImpactSummary.total_change_requests} CRs analyzed</div>
+              </div>
+              <div className="w-full bg-slate-800/80 rounded-full h-1 mt-2.5">
+                <div className="bg-amber-500 h-1 rounded-full shadow-[0_0_6px_rgba(245,158,11,0.6)]" style={{ width: `${Math.min(100, changeImpactSummary.active_change_impacts * 25)}%` }}></div>
+              </div>
             </div>
-            <div className="text-3xl font-black text-white">{summary.total_artifacts || allArtifacts.length}</div>
-            <div className="text-[11px] text-purple-400/80 font-mono mt-1">across {documents.length} layers</div>
+
+            {/* Total Artifacts & Layers */}
+            <div 
+              onClick={() => setActiveTab('graph')}
+              className={`p-4 rounded-3xl border transition-all cursor-pointer flex flex-col justify-between ${
+                activeTab === 'graph' 
+                  ? 'bg-purple-950/30 border-purple-500/50 shadow-lg shadow-purple-500/15' 
+                  : 'bg-[#0B1020]/80 border-white/[0.08] hover:border-slate-700'
+              }`}
+            >
+              <div className="flex items-center justify-between text-xs font-mono text-slate-400 mb-1">
+                <span className="flex items-center gap-1.5 uppercase tracking-wider text-[11px]"><Database className="w-3.5 h-3.5 text-purple-400" /> ARTIFACTS</span>
+              </div>
+              <div>
+                <div className="text-2xl sm:text-3xl font-black text-white">{summary.total_artifacts || allArtifacts.length}</div>
+                <div className="text-[11px] text-purple-400/90 font-mono mt-0.5">across {documents.length} layers</div>
+              </div>
+              <div className="w-full bg-slate-800/80 rounded-full h-1 mt-2.5">
+                <div className="bg-purple-500 h-1 rounded-full shadow-[0_0_6px_rgba(168,85,247,0.6)]" style={{ width: '100%' }}></div>
+              </div>
+            </div>
+
           </div>
 
         </div>
 
         {/* ── COMMAND CENTER NAVIGATION TABS ─────────────────────────────────── */}
-        <div className="flex items-center gap-2 border-b border-slate-800/80 pb-3 overflow-x-auto scrollbar-none">
+        <div className="p-1.5 rounded-2xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] flex items-center gap-1.5 overflow-x-auto scrollbar-none shadow-lg">
           {[
-            { id: 'overview', label: 'Intelligence Overview & Map', icon: Compass },
-            { id: 'matrix', label: `Smart Matrix (${filteredMatrix.length})`, icon: BarChart3 },
-            { id: 'graph', label: `Knowledge Graph (${graph.nodes.length})`, icon: Network },
-            { id: 'chains', label: `End-to-End Chains (${chains.length})`, icon: Link2 },
-            { id: 'impact', label: `Change Impact (${changeImpactSummary.active_change_impacts})`, icon: GitPullRequest },
-            { id: 'quality', label: `Test & Quality Center (${requirementQuality.length})`, icon: Cpu }
+            { id: 'overview', label: 'Intelligence Overview & Map', count: null, icon: Compass },
+            { id: 'matrix', label: 'Smart Matrix', count: filteredMatrix.length, icon: BarChart3 },
+            { id: 'graph', label: 'Knowledge Graph', count: graph.nodes.length, icon: Network },
+            { id: 'chains', label: 'End-to-End Chains', count: chains.length, icon: Link2 },
+            { id: 'impact', label: 'Change Impact', count: changeImpactSummary.active_change_impacts, icon: GitPullRequest },
+            { id: 'quality', label: 'Test & Quality Center', count: requirementQuality.length, icon: Cpu }
           ].map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -356,14 +529,21 @@ export default function ProjectTraceabilityDashboard({ result }) {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2.5 px-5 py-3 rounded-2xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer ${
+                className={`flex items-center gap-2.5 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer ${
                   isActive 
-                    ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 shadow-lg shadow-cyan-500/10' 
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 border border-transparent'
+                    ? 'bg-gradient-to-r from-cyan-500/20 via-sky-500/15 to-indigo-500/20 text-cyan-300 border border-cyan-500/40 shadow-[0_0_20px_rgba(6,182,212,0.15)]' 
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04] border border-transparent'
                 }`}
               >
                 <Icon className={`w-4 h-4 ${isActive ? 'text-cyan-400' : 'text-slate-500'}`} />
-                {tab.label}
+                <span>{tab.label}</span>
+                {tab.count !== null && (
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
+                    isActive ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/30' : 'bg-slate-800 text-slate-400 border border-slate-700/50'
+                  }`}>
+                    {tab.count}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -374,19 +554,21 @@ export default function ProjectTraceabilityDashboard({ result }) {
           <div className="space-y-6">
             
             {/* Engineering Layer Flow DAG Map */}
-            <div className="p-6 rounded-3xl bg-[#0D1527]/90 border border-slate-800/80 shadow-xl space-y-4">
+            <div className="p-6 rounded-3xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] shadow-2xl space-y-4">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                 <div>
                   <h2 className="text-base font-black text-white flex items-center gap-2">
-                    <Compass className="w-4 h-4 text-cyan-400" /> Engineering Intelligence Architecture Pipeline
+                    <Compass className="w-5 h-5 text-cyan-400" /> Engineering Intelligence Architecture Pipeline
                   </h2>
                   <p className="text-xs text-slate-400">Deterministic cross-document traceability paths across system lifecycle tiers</p>
                 </div>
-                <span className="text-xs font-mono text-cyan-400 bg-cyan-950/40 px-3 py-1 rounded-full border border-cyan-800/40">Canonical Live Projection</span>
+                <span className="text-xs font-mono text-cyan-400 bg-cyan-950/50 px-3 py-1 rounded-full border border-cyan-800/50 shadow-sm">
+                  Canonical Live Projection
+                </span>
               </div>
 
-              {/* Multi-tier Flow Diagram */}
-              <div className="grid grid-cols-1 md:grid-cols-7 gap-3 py-4">
+              {/* Multi-tier Flow Diagram with Visual Connectors */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-7 gap-3 py-4">
                 {[
                   { layer: 'BRD', label: 'Business Goals', count: layerStats.BRD, color: 'border-blue-500/40 bg-blue-950/20 text-blue-300' },
                   { layer: 'SRS', label: 'System Req.', count: layerStats.SRS, color: 'border-sky-500/40 bg-sky-950/20 text-sky-300' },
@@ -395,10 +577,13 @@ export default function ProjectTraceabilityDashboard({ result }) {
                   { layer: 'TEST_CASE', label: 'Test Suites', count: layerStats.TEST_CASE, color: 'border-emerald-500/40 bg-emerald-950/20 text-emerald-300' },
                   { layer: 'CHANGE_REQUEST', label: 'Change Delta', count: layerStats.CHANGE_REQUEST, color: 'border-amber-500/40 bg-amber-950/20 text-amber-300' },
                   { layer: 'MEETING_MINUTES', label: 'Decisions', count: layerStats.MEETING_MINUTES, color: 'border-indigo-500/40 bg-indigo-950/20 text-indigo-300' }
-                ].map((tier) => (
+                ].map((tier, tIdx) => (
                   <div key={tier.layer} className="relative group">
                     <div className={`p-4 rounded-2xl border ${tier.color} space-y-1.5 transition-all group-hover:scale-[1.02] shadow-sm`}>
-                      <div className="text-[10px] font-mono font-bold uppercase tracking-wider opacity-75">{tier.layer}</div>
+                      <div className="flex items-center justify-between">
+                        <div className="text-[10px] font-mono font-bold uppercase tracking-wider opacity-80">{tier.layer}</div>
+                        {tIdx < 6 && <ArrowRight className="w-3.5 h-3.5 opacity-40 hidden md:block" />}
+                      </div>
                       <div className="text-xs font-bold text-white truncate">{tier.label}</div>
                       <div className="text-2xl font-black text-white">{tier.count} <span className="text-[10px] text-slate-400 font-normal">items</span></div>
                     </div>
@@ -408,43 +593,43 @@ export default function ProjectTraceabilityDashboard({ result }) {
 
               {/* Path Coverage Progress Bars */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
-                <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-2">
+                <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800/80 space-y-2">
                   <div className="flex justify-between text-xs font-mono">
                     <span className="text-slate-400">BRD → SRS (Business)</span>
                     <span className="text-blue-400 font-bold">{summary.path_coverage?.brd_to_srs_coverage || '100%'}</span>
                   </div>
                   <div className="w-full bg-slate-800 rounded-full h-2">
-                    <div className="bg-blue-500 h-2 rounded-full shadow-[0_0_8px_rgba(59,130,246,0.6)]" style={{ width: summary.path_coverage?.brd_to_srs_coverage?.split('%')[0] + '%' || '100%' }}></div>
+                    <div className="bg-gradient-to-r from-blue-600 to-blue-400 h-2 rounded-full shadow-[0_0_8px_rgba(59,130,246,0.6)]" style={{ width: summary.path_coverage?.brd_to_srs_coverage?.split('%')[0] + '%' || '100%' }}></div>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-2">
+                <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800/80 space-y-2">
                   <div className="flex justify-between text-xs font-mono">
                     <span className="text-slate-400">SRS → FRD (Capability)</span>
                     <span className="text-cyan-400 font-bold">{summary.path_coverage?.srs_to_frd_coverage || '100%'}</span>
                   </div>
                   <div className="w-full bg-slate-800 rounded-full h-2">
-                    <div className="bg-cyan-500 h-2 rounded-full shadow-[0_0_8px_rgba(6,182,212,0.6)]" style={{ width: summary.path_coverage?.srs_to_frd_coverage?.split('%')[0] + '%' || '100%' }}></div>
+                    <div className="bg-gradient-to-r from-cyan-600 to-cyan-400 h-2 rounded-full shadow-[0_0_8px_rgba(6,182,212,0.6)]" style={{ width: summary.path_coverage?.srs_to_frd_coverage?.split('%')[0] + '%' || '100%' }}></div>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-2">
+                <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800/80 space-y-2">
                   <div className="flex justify-between text-xs font-mono">
                     <span className="text-slate-400">SRS → Story (Realized)</span>
                     <span className="text-purple-400 font-bold">{summary.path_coverage?.srs_to_user_story_coverage || '100%'}</span>
                   </div>
                   <div className="w-full bg-slate-800 rounded-full h-2">
-                    <div className="bg-purple-500 h-2 rounded-full shadow-[0_0_8px_rgba(168,85,247,0.6)]" style={{ width: summary.path_coverage?.srs_to_user_story_coverage?.split('%')[0] + '%' || '100%' }}></div>
+                    <div className="bg-gradient-to-r from-purple-600 to-purple-400 h-2 rounded-full shadow-[0_0_8px_rgba(168,85,247,0.6)]" style={{ width: summary.path_coverage?.srs_to_user_story_coverage?.split('%')[0] + '%' || '100%' }}></div>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-2">
+                <div className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800/80 space-y-2">
                   <div className="flex justify-between text-xs font-mono">
                     <span className="text-slate-400">Story → Test (Verified)</span>
                     <span className="text-emerald-400 font-bold">{summary.path_coverage?.user_story_to_test_case_coverage || '100%'}</span>
                   </div>
                   <div className="w-full bg-slate-800 rounded-full h-2">
-                    <div className="bg-emerald-500 h-2 rounded-full shadow-[0_0_8px_rgba(16,185,129,0.6)]" style={{ width: summary.path_coverage?.user_story_to_test_case_coverage?.split('%')[0] + '%' || '100%' }}></div>
+                    <div className="bg-gradient-to-r from-emerald-600 to-emerald-400 h-2 rounded-full shadow-[0_0_8px_rgba(16,185,129,0.6)]" style={{ width: summary.path_coverage?.user_story_to_test_case_coverage?.split('%')[0] + '%' || '100%' }}></div>
                   </div>
                 </div>
               </div>
@@ -454,7 +639,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               
               {/* Health Score Transparency Panel */}
-              <div className="p-6 rounded-3xl bg-[#0D1527]/90 border border-slate-800/80 shadow-xl space-y-4">
+              <div className="p-6 rounded-3xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] shadow-2xl space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <Shield className="w-4 h-4 text-cyan-400" /> Software Intelligence Health Score Formula
@@ -463,7 +648,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
                     Score: {healthScore.overall_score}/100 (Grade {healthScore.grade})
                   </span>
                 </div>
-                <p className="text-xs text-slate-300 font-mono bg-slate-950/60 p-3 rounded-2xl border border-slate-800 leading-relaxed">
+                <p className="text-xs text-slate-300 font-mono bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800/80 leading-relaxed shadow-inner">
                   Formula: {healthScore.formula}
                 </p>
                 <div className="space-y-3 pt-1">
@@ -473,9 +658,9 @@ export default function ProjectTraceabilityDashboard({ result }) {
                         <span className="text-slate-300 font-medium capitalize">{metricKey.replace(/_/g, ' ')}</span>
                         <span className="text-slate-400 font-mono">{mData.score}% (Weight: {mData.weight})</span>
                       </div>
-                      <div className="w-full bg-slate-800 rounded-full h-2">
+                      <div className="w-full bg-slate-800/80 rounded-full h-2">
                         <div 
-                          className={`h-2 rounded-full ${mData.score >= 80 ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]' : mData.score >= 60 ? 'bg-amber-500' : 'bg-rose-500'}`} 
+                          className={`h-2 rounded-full ${mData.score >= 80 ? 'bg-gradient-to-r from-emerald-600 to-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.5)]' : mData.score >= 60 ? 'bg-gradient-to-r from-amber-600 to-amber-400' : 'bg-gradient-to-r from-rose-600 to-rose-400'}`} 
                           style={{ width: `${Math.min(100, mData.score)}%` }}
                         ></div>
                       </div>
@@ -485,7 +670,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
               </div>
 
               {/* Risk Radar Active Feed */}
-              <div className="p-6 rounded-3xl bg-[#0D1527]/90 border border-slate-800/80 shadow-xl space-y-4">
+              <div className="p-6 rounded-3xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] shadow-2xl space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <ShieldAlert className="w-4 h-4 text-rose-400" /> Active Risk Radar
@@ -505,7 +690,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
                       <div 
                         key={risk.risk_id || idx}
                         onClick={() => openArtifactDrawer(risk.artifact_id)}
-                        className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 hover:border-rose-500/50 transition-all cursor-pointer space-y-1.5 shadow-sm hover:shadow-rose-500/5"
+                        className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800/80 hover:border-rose-500/50 transition-all cursor-pointer space-y-1.5 shadow-sm hover:shadow-[0_0_15px_rgba(244,63,94,0.1)]"
                       >
                         <div className="flex items-center justify-between">
                           <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
@@ -535,7 +720,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
           <div className="space-y-4">
             
             {/* Filter Toolbar */}
-            <div className="p-5 rounded-3xl bg-[#0D1527]/90 border border-slate-800/80 shadow-xl flex flex-wrap items-center justify-between gap-4">
+            <div className="p-5 rounded-3xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] shadow-2xl flex flex-wrap items-center justify-between gap-4">
               
               <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
                 {/* Search Bar */}
@@ -546,29 +731,29 @@ export default function ProjectTraceabilityDashboard({ result }) {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search by ID, keyword, action..."
-                    className="w-full pl-10 pr-8 py-2 rounded-2xl bg-slate-950 border border-slate-700/60 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono shadow-inner"
+                    className="w-full pl-10 pr-8 py-2 rounded-2xl bg-slate-950/80 border border-slate-700/60 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono shadow-inner"
                   />
                   {searchQuery && (
-                    <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white">
+                    <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white cursor-pointer">
                       <X className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
 
                 {/* Status Filter Pills with Counts */}
-                <div className="flex items-center gap-1.5 bg-slate-950 p-1 rounded-2xl border border-slate-800">
+                <div className="flex items-center gap-1.5 bg-slate-950/80 p-1 rounded-2xl border border-slate-800">
                   {[
-                    { id: 'All', label: `All (${statusCounts.All})` },
-                    { id: 'MATCHED', label: `Matched (${statusCounts.MATCHED})` },
-                    { id: 'PARTIAL', label: `Partial (${statusCounts.PARTIAL})` },
-                    { id: 'CONFLICT', label: `Conflict (${statusCounts.CONFLICT})` },
-                    { id: 'UNMAPPED', label: `Unmapped (${statusCounts.UNMAPPED})` }
+                    { id: 'All', label: `All (${statusCounts.All})`, color: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' },
+                    { id: 'MATCHED', label: `Matched (${statusCounts.MATCHED})`, color: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' },
+                    { id: 'PARTIAL', label: `Partial (${statusCounts.PARTIAL})`, color: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
+                    { id: 'CONFLICT', label: `Conflict (${statusCounts.CONFLICT})`, color: 'bg-rose-500/20 text-rose-300 border-rose-500/40' },
+                    { id: 'UNMAPPED', label: `Unmapped (${statusCounts.UNMAPPED})`, color: 'bg-slate-700/40 text-slate-300 border-slate-600/50' }
                   ].map(st => (
                     <button
                       key={st.id}
                       onClick={() => setStatusFilter(st.id)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer ${
-                        statusFilter === st.id ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm' : 'text-slate-400 hover:text-white'
+                        statusFilter === st.id ? `${st.color} border shadow-sm` : 'text-slate-400 hover:text-white'
                       }`}
                     >
                       {st.label}
@@ -584,7 +769,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
                   <select
                     value={relFilter}
                     onChange={(e) => setRelFilter(e.target.value)}
-                    className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 font-mono focus:outline-none focus:border-cyan-500 cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-300 font-mono focus:outline-none focus:border-cyan-500 cursor-pointer"
                   >
                     <option value="All">All Types</option>
                     <option value="TRACEABLE_TO">TRACEABLE_TO (BRD→SRS)</option>
@@ -599,7 +784,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
             </div>
 
             {/* Smart Matrix Table */}
-            <div className="rounded-3xl bg-[#0D1527]/90 border border-slate-800/80 overflow-hidden shadow-2xl">
+            <div className="rounded-3xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] overflow-hidden shadow-2xl">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-900/90 text-slate-400 font-mono text-[11px] uppercase tracking-wider border-b border-slate-800">
@@ -608,7 +793,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
                       <th className="py-4 px-3">Relationship</th>
                       <th className="py-4 px-5">Target Realization</th>
                       <th className="py-4 px-3">Status</th>
-                      <th className="py-4 px-4">Semantic / Lexical / Hybrid</th>
+                      <th className="py-4 px-4">Signals (SEM / LEX / HYB)</th>
                       <th className="py-4 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -625,6 +810,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
                         const semScore = row.semantic_similarity !== undefined && row.semantic_similarity !== null ? Math.round(row.semantic_similarity * 100) : null;
                         const lexScore = row.lexical_similarity !== undefined && row.lexical_similarity !== null ? Math.round(row.lexical_similarity * 100) : null;
                         const hybScore = row.hybrid_score !== undefined && row.hybrid_score !== null ? Math.round(row.hybrid_score * 100) : null;
+                        const evidenceData = parseEvidence(row.evidence || row.reason);
 
                         return (
                           <React.Fragment key={`${row.source_artifact}-${row.target_artifact}-${idx}`}>
@@ -650,8 +836,8 @@ export default function ProjectTraceabilityDashboard({ result }) {
 
                               {/* Relationship */}
                               <td className="py-3.5 px-3">
-                                <span className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold border ${getRelBadge(row.relationship)}`}>
-                                  {row.relationship}
+                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold border ${getRelBadge(row.relationship)}`}>
+                                  {row.relationship} <ArrowRight className="w-2.5 h-2.5 opacity-60" />
                                 </span>
                               </td>
 
@@ -686,18 +872,24 @@ export default function ProjectTraceabilityDashboard({ result }) {
 
                               {/* Multi-signal Gauges */}
                               <td className="py-3.5 px-4 font-mono text-xs">
-                                <div className="flex items-center gap-3">
+                                <div className="flex items-center gap-2.5">
                                   <div className="space-y-0.5">
-                                    <div className="text-[10px] text-slate-500">SEM</div>
-                                    <div className="text-emerald-400 font-bold">{semScore !== null ? `${semScore}%` : '—'}</div>
+                                    <div className="text-[9px] text-slate-500 font-bold">SEM</div>
+                                    <div className={`px-2 py-0.5 rounded text-[11px] font-bold ${semScore !== null && semScore >= 70 ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-800/40' : semScore !== null && semScore >= 45 ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40' : 'bg-slate-900 text-slate-400 border border-slate-800'}`}>
+                                      {semScore !== null ? `${semScore}%` : '—'}
+                                    </div>
                                   </div>
                                   <div className="space-y-0.5">
-                                    <div className="text-[10px] text-slate-500">LEX</div>
-                                    <div className="text-blue-400 font-bold">{lexScore !== null ? `${lexScore}%` : '—'}</div>
+                                    <div className="text-[9px] text-slate-500 font-bold">LEX</div>
+                                    <div className="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-900 text-blue-400 border border-slate-800">
+                                      {lexScore !== null ? `${lexScore}%` : '—'}
+                                    </div>
                                   </div>
                                   <div className="space-y-0.5">
-                                    <div className="text-[10px] text-slate-500">HYBRID</div>
-                                    <div className="text-cyan-300 font-bold">{hybScore !== null ? `${hybScore}%` : '—'}</div>
+                                    <div className="text-[9px] text-slate-500 font-bold">HYBRID</div>
+                                    <div className={`px-2 py-0.5 rounded text-[11px] font-bold ${hybScore !== null && hybScore >= 65 ? 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/50 shadow-sm' : 'bg-slate-900 text-slate-300 border border-slate-800'}`}>
+                                      {hybScore !== null ? `${hybScore}%` : '—'}
+                                    </div>
                                   </div>
                                 </div>
                               </td>
@@ -706,7 +898,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
                               <td className="py-3.5 px-4 text-right">
                                 <button
                                   onClick={() => toggleRowExpand(idx)}
-                                  className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition-all inline-flex items-center gap-1.5 text-xs font-mono font-medium cursor-pointer"
+                                  className="px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 transition-all inline-flex items-center gap-1.5 text-xs font-mono font-medium cursor-pointer shadow-sm"
                                 >
                                   {isExpanded ? 'Collapse' : 'Explain'}
                                   <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
@@ -715,38 +907,69 @@ export default function ProjectTraceabilityDashboard({ result }) {
 
                             </tr>
 
-                            {/* Expandable Evidence Drawer */}
+                            {/* Expandable Progressive Disclosure Evidence Accordion */}
                             {isExpanded && (
                               <tr className="bg-slate-950/90 border-b border-slate-800">
                                 <td colSpan={6} className="p-5 space-y-4">
-                                  <div className="p-4 rounded-2xl bg-[#0D1527] border border-slate-800/90 space-y-3 shadow-inner">
-                                    <div className="flex items-center justify-between text-xs font-mono">
+                                  <div className="p-5 rounded-2xl bg-[#0D1527]/90 border border-slate-800/90 space-y-4 shadow-inner">
+                                    
+                                    {/* Header & Confidence */}
+                                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono border-b border-slate-800/80 pb-3">
                                       <span className="text-cyan-400 font-bold flex items-center gap-2">
-                                        <Sparkles className="w-4 h-4 text-amber-400" /> Evidence & Multi-Factor Alignment Rationale
+                                        <Sparkles className="w-4 h-4 text-amber-400" /> Multi-Factor Alignment & Behavioral Verification Rationale
                                       </span>
-                                      <span className="text-slate-400">Confidence: {row.confidence ? (row.confidence * 100).toFixed(1) + '%' : '100%'}</span>
+                                      <div className="flex items-center gap-3">
+                                        <span className="text-slate-400">
+                                          Decision Confidence: <strong className="text-white font-mono">{row.confidence ? (row.confidence * 100).toFixed(1) + '%' : '100%'}</strong>
+                                        </span>
+                                        <button
+                                          onClick={() => toggleRawDiagnostic(idx)}
+                                          className="text-[11px] text-cyan-400 hover:text-cyan-300 underline font-mono cursor-pointer"
+                                        >
+                                          {showRawDiagnostic[idx] ? 'Hide Raw Forensic Log' : 'View Raw Forensic Log'}
+                                        </button>
+                                      </div>
                                     </div>
-                                    
-                                    <p className="text-xs text-slate-200 font-mono leading-relaxed bg-slate-950 p-3 rounded-xl border border-slate-800">
-                                      {row.evidence || row.reason || 'Relationship evaluated by capability disambiguation and semantic fusion.'}
-                                    </p>
-                                    
+
+                                    {/* Primary Narrative Rationale Banner */}
+                                    <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 font-sans leading-relaxed flex items-start gap-2.5">
+                                      <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                                      <div className="space-y-1">
+                                        <div className="font-bold text-white">Matching Verdict:</div>
+                                        <div className="font-mono text-slate-300">{evidenceData.narrative}</div>
+                                      </div>
+                                    </div>
+
+                                    {/* Structured Factor Chips (if present) */}
+                                    {evidenceData.chips.length > 0 && (
+                                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                                        <span className="text-[11px] font-mono text-slate-400">Signals:</span>
+                                        {evidenceData.chips.map((c, cIdx) => (
+                                          <span key={cIdx} className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-mono text-cyan-300 flex items-center gap-1.5">
+                                            <span className="text-slate-500">{c.key}:</span>
+                                            <span className="font-bold">{c.val}</span>
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
+
+                                    {/* Side-by-Side Specifications */}
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1 text-xs">
-                                      <div className="space-y-1.5 p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+                                      <div className="space-y-1.5 p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
                                         <div className="flex justify-between items-center text-slate-400 font-mono">
                                           <span>Source Specification [{row.source_artifact}]:</span>
-                                          <button onClick={() => copyToClipboard(row.source_text, `src-${idx}`)} className="text-cyan-400 hover:underline">
+                                          <button onClick={() => copyToClipboard(row.source_text, `src-${idx}`)} className="text-cyan-400 hover:underline cursor-pointer">
                                             {copiedId === `src-${idx}` ? 'Copied!' : 'Copy'}
                                           </button>
                                         </div>
                                         <div className="text-slate-200 font-sans leading-relaxed">{row.source_text}</div>
                                       </div>
 
-                                      <div className="space-y-1.5 p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+                                      <div className="space-y-1.5 p-3.5 rounded-xl bg-slate-950/80 border border-slate-800">
                                         <div className="flex justify-between items-center text-slate-400 font-mono">
                                           <span>Target Realization [{row.target_artifact}]:</span>
                                           {row.target_text && (
-                                            <button onClick={() => copyToClipboard(row.target_text, `tgt-${idx}`)} className="text-sky-400 hover:underline">
+                                            <button onClick={() => copyToClipboard(row.target_text, `tgt-${idx}`)} className="text-sky-400 hover:underline cursor-pointer">
                                               {copiedId === `tgt-${idx}` ? 'Copied!' : 'Copy'}
                                             </button>
                                           )}
@@ -754,6 +977,17 @@ export default function ProjectTraceabilityDashboard({ result }) {
                                         <div className="text-slate-200 font-sans leading-relaxed">{row.target_text || 'No downstream artifact mapped.'}</div>
                                       </div>
                                     </div>
+
+                                    {/* Technical Diagnostic Forensic Log */}
+                                    {showRawDiagnostic[idx] && (
+                                      <div className="space-y-1.5 pt-2">
+                                        <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500">Raw Diagnostic Evidence String</div>
+                                        <pre className="p-3 rounded-xl bg-black/80 border border-slate-800 text-[11px] font-mono text-emerald-400 whitespace-pre-wrap break-all select-all">
+                                          {evidenceData.raw}
+                                        </pre>
+                                      </div>
+                                    )}
+
                                   </div>
                                 </td>
                               </tr>
@@ -772,7 +1006,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
 
         {/* ── TAB 3: KNOWLEDGE GRAPH (INTERACTIVE VISUAL DAG) ──────────────── */}
         {activeTab === 'graph' && (
-          <div className="p-6 rounded-3xl bg-[#0D1527]/90 border border-slate-800/80 shadow-2xl space-y-5">
+          <div className="p-6 rounded-3xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] shadow-2xl space-y-5">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div>
                 <h2 className="text-base font-black text-white flex items-center gap-2">
@@ -787,7 +1021,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
                 <select
                   value={graphLayerFilter}
                   onChange={(e) => setGraphLayerFilter(e.target.value)}
-                  className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 font-mono focus:outline-none focus:border-cyan-500 cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-300 font-mono focus:outline-none focus:border-cyan-500 cursor-pointer"
                 >
                   <option value="All">All Layers</option>
                   <option value="BRD">BRD (Business)</option>
@@ -801,8 +1035,15 @@ export default function ProjectTraceabilityDashboard({ result }) {
             </div>
 
             {/* Structured DAG Visual Flow */}
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-4 p-6 rounded-2xl bg-[#070B14] border border-slate-800 min-h-[480px]">
-              {['BRD', 'SRS', 'FRD', 'USER_STORY', 'TEST_CASE'].map((tierName) => {
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-4 p-6 rounded-2xl bg-[#070B14] border border-slate-800/80 min-h-[480px]">
+              {[
+                { name: 'BRD', title: 'Business Requirements', border: 'border-l-blue-500', color: 'text-blue-400' },
+                { name: 'SRS', title: 'System Requirements', border: 'border-l-sky-500', color: 'text-sky-400' },
+                { name: 'FRD', title: 'Functional Capabilities', border: 'border-l-cyan-500', color: 'text-cyan-400' },
+                { name: 'USER_STORY', title: 'User Stories', border: 'border-l-purple-500', color: 'text-purple-400' },
+                { name: 'TEST_CASE', title: 'QA Test Verification', border: 'border-l-emerald-500', color: 'text-emerald-400' }
+              ].map((tierDef) => {
+                const tierName = tierDef.name;
                 const tierNodes = (graph.nodes || []).filter(n => {
                   const dt = (n.document_type || '').toUpperCase().replace(' ', '_');
                   return dt === tierName || (tierName === 'USER_STORY' && dt === 'USER_STORIES') || (tierName === 'TEST_CASE' && dt === 'TEST_CASES');
@@ -812,21 +1053,21 @@ export default function ProjectTraceabilityDashboard({ result }) {
 
                 return (
                   <div key={tierName} className="space-y-3">
-                    <div className="text-xs font-mono font-bold text-slate-400 border-b border-slate-800 pb-2 flex justify-between">
-                      <span>{tierName}</span>
-                      <span className="text-cyan-400 font-mono">{tierNodes.length} nodes</span>
+                    <div className="text-xs font-mono font-bold text-slate-400 border-b border-slate-800 pb-2 flex justify-between items-center">
+                      <span className={tierDef.color}>{tierName}</span>
+                      <span className="text-cyan-400 font-mono text-[11px] bg-slate-900 px-2 py-0.5 rounded-full border border-slate-800">{tierNodes.length} nodes</span>
                     </div>
-                    <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
+                    <div className="space-y-2 max-h-[400px] overflow-y-auto pr-1">
                       {tierNodes.map(node => {
                         const isSelected = selectedGraphNode?.id === node.id;
                         return (
                           <div
                             key={node.id}
                             onClick={() => setSelectedGraphNode(node)}
-                            className={`p-3 rounded-2xl border text-xs transition-all cursor-pointer space-y-1 shadow-sm ${
+                            className={`p-3 rounded-2xl border-l-4 ${tierDef.border} border text-xs transition-all cursor-pointer space-y-1 shadow-sm ${
                               isSelected
-                                ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-lg shadow-cyan-500/20'
-                                : 'bg-[#0D1527] border-slate-800 hover:border-cyan-500/50 text-slate-300'
+                                ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-[0_0_15px_rgba(6,182,212,0.25)]'
+                                : 'bg-[#0D1527] border-slate-800 hover:border-cyan-500/50 text-slate-300 hover:bg-slate-900/60'
                             }`}
                           >
                             <div className="flex items-center justify-between">
@@ -845,7 +1086,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
 
             {/* Selected Node Details Drawer */}
             {selectedGraphNode && (
-              <div className="p-5 rounded-2xl bg-[#0D1527] border border-cyan-500/40 text-xs font-mono space-y-3">
+              <div className="p-5 rounded-2xl bg-[#0D1527] border border-cyan-500/40 text-xs font-mono space-y-3 shadow-xl">
                 <div className="flex justify-between items-center">
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-cyan-300 text-sm">{selectedGraphNode.artifact_id}</span>
@@ -855,13 +1096,13 @@ export default function ProjectTraceabilityDashboard({ result }) {
                     <X className="w-4 h-4" />
                   </button>
                 </div>
-                <div className="text-slate-200 font-sans p-3 bg-slate-950 rounded-xl border border-slate-800">
+                <div className="text-slate-200 font-sans p-3 bg-slate-950 rounded-xl border border-slate-800 leading-relaxed">
                   {selectedGraphNode.text}
                 </div>
                 <div className="flex justify-end">
                   <button
                     onClick={() => openArtifactDrawer(selectedGraphNode.artifact_id)}
-                    className="px-4 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition-all cursor-pointer"
+                    className="px-4 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition-all cursor-pointer shadow-md shadow-cyan-600/20"
                   >
                     Open Full Artifact Dossier →
                   </button>
@@ -874,26 +1115,28 @@ export default function ProjectTraceabilityDashboard({ result }) {
         {/* ── TAB 4: END-TO-END CHAINS ──────────────────────────────────────── */}
         {activeTab === 'chains' && (
           <div className="space-y-4">
-            <div className="p-5 rounded-3xl bg-[#0D1527]/90 border border-slate-800/80 shadow-xl flex justify-between items-center">
+            <div className="p-5 rounded-3xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] shadow-2xl flex justify-between items-center">
               <div>
                 <h2 className="text-base font-black text-white flex items-center gap-2">
                   <Link2 className="w-5 h-5 text-cyan-400" /> End-to-End Traceability Chains
                 </h2>
                 <p className="text-xs text-slate-400">Strict pipeline integrity: BRD → SRS → FRD → User Story → QA Test Case</p>
               </div>
-              <span className="text-xs font-mono text-cyan-400 bg-cyan-950/40 px-3 py-1 rounded-full border border-cyan-800/40">{chains.length} Total Chains</span>
+              <span className="text-xs font-mono text-cyan-400 bg-cyan-950/50 px-3 py-1 rounded-full border border-cyan-800/50 shadow-sm">
+                {chains.length} Total Chains
+              </span>
             </div>
 
             <div className="space-y-3.5">
               {chains.length === 0 ? (
-                <div className="p-16 text-center rounded-3xl bg-[#0D1527] border border-slate-800 text-slate-500 font-mono">
+                <div className="p-16 text-center rounded-3xl bg-[#0B1020] border border-slate-800 text-slate-500 font-mono">
                   No multi-tier chains formed.
                 </div>
               ) : (
                 chains.map((chain, cIdx) => (
                   <div 
                     key={chain.chain_id || cIdx}
-                    className="p-5 rounded-3xl bg-[#0D1527]/90 border border-slate-800 hover:border-slate-700 transition-all space-y-4 shadow-lg"
+                    className="p-5 rounded-3xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] hover:border-slate-700 transition-all space-y-4 shadow-xl"
                   >
                     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                       <div className="flex items-center gap-2.5">
@@ -908,11 +1151,14 @@ export default function ProjectTraceabilityDashboard({ result }) {
                       </div>
                     </div>
 
-                    {/* Pipeline Visual Hops */}
+                    {/* Pipeline Visual Hops with Arrow Connectors */}
                     <div className="grid grid-cols-1 md:grid-cols-5 gap-2.5">
                       {/* Hop 1: BRD */}
-                      <div className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1">
-                        <div className="text-[10px] font-mono text-blue-400 font-bold uppercase">1. Business (BRD)</div>
+                      <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800/80 space-y-1">
+                        <div className="text-[10px] font-mono text-blue-400 font-bold uppercase flex items-center justify-between">
+                          <span>1. Business (BRD)</span>
+                          <ArrowRight className="w-3 h-3 text-slate-600 hidden md:block" />
+                        </div>
                         {chain.brd ? (
                           <div onClick={() => openArtifactDrawer(chain.brd.artifact_id || chain.brd.id)} className="font-mono text-xs font-bold text-blue-300 cursor-pointer hover:underline">
                             {chain.brd.artifact_id || chain.brd.id}
@@ -923,8 +1169,11 @@ export default function ProjectTraceabilityDashboard({ result }) {
                       </div>
 
                       {/* Hop 2: SRS */}
-                      <div className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1">
-                        <div className="text-[10px] font-mono text-sky-400 font-bold uppercase">2. System (SRS)</div>
+                      <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800/80 space-y-1">
+                        <div className="text-[10px] font-mono text-sky-400 font-bold uppercase flex items-center justify-between">
+                          <span>2. System (SRS)</span>
+                          <ArrowRight className="w-3 h-3 text-slate-600 hidden md:block" />
+                        </div>
                         {chain.srs ? (
                           <div onClick={() => openArtifactDrawer(chain.srs.artifact_id || chain.srs.id)} className="font-mono text-xs font-bold text-sky-300 cursor-pointer hover:underline">
                             {chain.srs.artifact_id || chain.srs.id}
@@ -935,8 +1184,11 @@ export default function ProjectTraceabilityDashboard({ result }) {
                       </div>
 
                       {/* Hop 3: FRD */}
-                      <div className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1">
-                        <div className="text-[10px] font-mono text-cyan-400 font-bold uppercase">3. Capability (FRD)</div>
+                      <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800/80 space-y-1">
+                        <div className="text-[10px] font-mono text-cyan-400 font-bold uppercase flex items-center justify-between">
+                          <span>3. Capability (FRD)</span>
+                          <ArrowRight className="w-3 h-3 text-slate-600 hidden md:block" />
+                        </div>
                         {chain.frd ? (
                           <div onClick={() => openArtifactDrawer(chain.frd.artifact_id || chain.frd.id)} className="font-mono text-xs font-bold text-cyan-300 cursor-pointer hover:underline">
                             {chain.frd.artifact_id || chain.frd.id}
@@ -947,8 +1199,11 @@ export default function ProjectTraceabilityDashboard({ result }) {
                       </div>
 
                       {/* Hop 4: User Story */}
-                      <div className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1">
-                        <div className="text-[10px] font-mono text-purple-400 font-bold uppercase">4. User Story</div>
+                      <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800/80 space-y-1">
+                        <div className="text-[10px] font-mono text-purple-400 font-bold uppercase flex items-center justify-between">
+                          <span>4. User Story</span>
+                          <ArrowRight className="w-3 h-3 text-slate-600 hidden md:block" />
+                        </div>
                         {chain.user_story ? (
                           <div onClick={() => openArtifactDrawer(chain.user_story.artifact_id || chain.user_story.id)} className="font-mono text-xs font-bold text-purple-300 cursor-pointer hover:underline">
                             {chain.user_story.artifact_id || chain.user_story.id}
@@ -959,7 +1214,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
                       </div>
 
                       {/* Hop 5: Test Case */}
-                      <div className="p-3 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1">
+                      <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800/80 space-y-1">
                         <div className="text-[10px] font-mono text-emerald-400 font-bold uppercase">5. Verification (TC)</div>
                         {chain.test_case ? (
                           <div onClick={() => openArtifactDrawer(chain.test_case.artifact_id || chain.test_case.id)} className="font-mono text-xs font-bold text-emerald-300 cursor-pointer hover:underline">
@@ -980,7 +1235,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
         {/* ── TAB 5: CHANGE IMPACT CENTER ───────────────────────────────────── */}
         {activeTab === 'impact' && (
           <div className="space-y-6">
-            <div className="p-6 rounded-3xl bg-[#0D1527]/90 border border-slate-800/80 shadow-xl space-y-5">
+            <div className="p-6 rounded-3xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] shadow-2xl space-y-5">
               <div className="flex justify-between items-center">
                 <div>
                   <h2 className="text-base font-black text-white flex items-center gap-2">
@@ -1000,7 +1255,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
               ) : (
                 <div className="space-y-4">
                   {crImpacts.map((cr, idx) => (
-                    <div key={idx} className="p-5 rounded-2xl bg-[#070B14] border border-slate-800 space-y-3 shadow-sm">
+                    <div key={idx} className="p-5 rounded-2xl bg-[#070B14] border border-slate-800/80 space-y-3 shadow-sm">
                       <div className="flex items-center justify-between">
                         <span className="font-mono font-bold text-sm text-amber-400">
                           {cr.change_request_id || cr.source_artifact}
@@ -1009,7 +1264,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
                           Direct Target → {cr.target_artifact}
                         </span>
                       </div>
-                      <div className="text-xs text-slate-300 font-mono bg-slate-950 p-3 rounded-xl border border-slate-800">
+                      <div className="text-xs text-slate-300 font-mono bg-slate-950 p-3 rounded-xl border border-slate-800 leading-relaxed">
                         {cr.change_text || cr.source_text}
                       </div>
                       <div className="flex items-center gap-2 text-xs font-mono text-slate-400">
@@ -1028,7 +1283,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             
             {/* Test Intelligence */}
-            <div className="p-6 rounded-3xl bg-[#0D1527]/90 border border-slate-800/80 shadow-xl space-y-5">
+            <div className="p-6 rounded-3xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] shadow-2xl space-y-5">
               <div className="flex justify-between items-center">
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Behavioral Test Coverage Center
@@ -1039,15 +1294,15 @@ export default function ProjectTraceabilityDashboard({ result }) {
               </div>
 
               <div className="grid grid-cols-3 gap-3 text-center">
-                <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
+                <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800">
                   <div className="text-2xl font-black text-white">{testIntelligence.total_test_cases}</div>
                   <div className="text-[10px] text-slate-400 font-mono mt-1">Total Tests</div>
                 </div>
-                <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
+                <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800">
                   <div className="text-2xl font-black text-emerald-400">{testIntelligence.mapped_test_cases}</div>
                   <div className="text-[10px] text-slate-400 font-mono mt-1">Mapped Tests</div>
                 </div>
-                <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
+                <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800">
                   <div className="text-2xl font-black text-rose-400">{testIntelligence.test_gaps?.length || 0}</div>
                   <div className="text-[10px] text-slate-400 font-mono mt-1">Test Gaps</div>
                 </div>
@@ -1061,7 +1316,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
                   </div>
                 ) : (
                   testIntelligence.test_gaps?.map((gap, gIdx) => (
-                    <div key={gIdx} className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-xs">
+                    <div key={gIdx} className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between text-xs">
                       <span className="font-mono text-cyan-400 font-bold">{gap.story_id}</span>
                       <span className="text-slate-300 truncate max-w-xs">{gap.story_text}</span>
                       <span className="text-rose-400 font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-rose-950 border border-rose-800">GAP</span>
@@ -1072,7 +1327,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
             </div>
 
             {/* Requirement Quality Auditor */}
-            <div className="p-6 rounded-3xl bg-[#0D1527]/90 border border-slate-800/80 shadow-xl space-y-5">
+            <div className="p-6 rounded-3xl bg-[#0B1020]/90 backdrop-blur-xl border border-white/[0.08] shadow-2xl space-y-5">
               <div className="flex justify-between items-center">
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <Cpu className="w-4 h-4 text-purple-400" /> Requirement Quality Auditor
@@ -1087,7 +1342,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
               ) : (
                 <div className="space-y-3 max-h-[320px] overflow-y-auto pr-1">
                   {requirementQuality.map((item, qIdx) => (
-                    <div key={qIdx} className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-2 shadow-sm">
+                    <div key={qIdx} className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-2 shadow-sm">
                       <div className="flex items-center justify-between">
                         <span className="font-mono font-bold text-xs text-purple-300">{item.artifact_id}</span>
                         <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
@@ -1114,13 +1369,13 @@ export default function ProjectTraceabilityDashboard({ result }) {
         {/* ── UNIVERSAL SLIDE-OVER ARTIFACT DRAWER ───────────────────────────── */}
         <AnimatePresence>
           {drawerArtifact && (
-            <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm">
+            <div className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-md">
               <motion.div
                 initial={{ x: '100%' }}
                 animate={{ x: 0 }}
                 exit={{ x: '100%' }}
                 transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-                className="w-full max-w-lg bg-[#0D1527] border-l border-slate-800 p-6 overflow-y-auto space-y-6 shadow-2xl"
+                className="w-full max-w-lg bg-[#0B1020] border-l border-white/[0.1] p-6 overflow-y-auto space-y-6 shadow-2xl"
               >
                 <div className="flex items-center justify-between border-b border-slate-800 pb-4">
                   <div className="space-y-1">
@@ -1137,19 +1392,27 @@ export default function ProjectTraceabilityDashboard({ result }) {
 
                 {/* Raw Text */}
                 <div className="space-y-2">
-                  <span className="text-xs font-mono text-slate-400">Canonical Specification:</span>
-                  <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-slate-200 font-mono leading-relaxed">
+                  <div className="flex justify-between items-center text-xs font-mono text-slate-400">
+                    <span>Canonical Specification:</span>
+                    <button 
+                      onClick={() => copyToClipboard(drawerArtifact.text, 'drawer-spec')} 
+                      className="text-cyan-400 hover:underline cursor-pointer"
+                    >
+                      {copiedId === 'drawer-spec' ? 'Copied!' : 'Copy'}
+                    </button>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-slate-200 font-mono leading-relaxed shadow-inner">
                     {drawerArtifact.text}
                   </div>
                 </div>
 
                 {/* Outgoing & Incoming Relationships */}
                 <div className="space-y-3">
-                  <span className="text-xs font-mono text-slate-400">Canonical Relationships:</span>
+                  <span className="text-xs font-mono text-slate-400">Connected Canonical Relationships:</span>
                   {matrix
                     .filter(r => r.source_artifact === drawerArtifact.artifact_id || r.target_artifact === drawerArtifact.artifact_id)
                     .map((rel, rIdx) => (
-                      <div key={rIdx} className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5 shadow-sm">
+                      <div key={rIdx} className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1.5 shadow-sm">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-mono font-bold text-cyan-400">
                             {rel.source_artifact} → {rel.target_artifact}
@@ -1157,7 +1420,9 @@ export default function ProjectTraceabilityDashboard({ result }) {
                           {getStatusBadge(rel.status)}
                         </div>
                         <div className="text-[11px] font-mono text-slate-400">{rel.relationship}</div>
-                        <div className="text-[11px] text-slate-300 font-mono bg-slate-900 p-2.5 rounded-xl">{rel.evidence || rel.reason}</div>
+                        <div className="text-[11px] text-slate-300 font-mono bg-slate-900 p-2.5 rounded-xl border border-slate-800/60 leading-relaxed">
+                          {rel.evidence || rel.reason}
+                        </div>
                       </div>
                     ))}
                 </div>
@@ -1174,7 +1439,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full max-w-2xl bg-[#0D1527] border border-slate-700/80 rounded-3xl overflow-hidden shadow-2xl space-y-2"
+                className="w-full max-w-2xl bg-[#0B1020] border border-slate-700/80 rounded-3xl overflow-hidden shadow-2xl space-y-2"
               >
                 <div className="p-4 border-b border-slate-800 flex items-center gap-3">
                   <Search className="w-5 h-5 text-cyan-400" />
@@ -1184,7 +1449,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
                     value={commandQuery}
                     onChange={(e) => setCommandQuery(e.target.value)}
                     placeholder="Search artifact ID, requirement text, test, or CR..."
-                    className="w-full bg-transparent text-sm text-white focus:outline-none font-mono"
+                    className="w-full bg-transparent text-sm text-white focus:outline-none font-mono placeholder-slate-500"
                   />
                   <kbd className="px-2 py-0.5 rounded-md bg-slate-800 text-[10px] text-slate-400 font-mono">ESC</kbd>
                 </div>
