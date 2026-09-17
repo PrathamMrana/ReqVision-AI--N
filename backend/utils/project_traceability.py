@@ -651,8 +651,13 @@ def find_candidate_relationships(
             })
         elif best.get("is_exact_capability") or ((best_hybrid >= HYBRID_MATCH_THRESHOLD or best_composite >= HYBRID_MATCH_THRESHOLD or bool(best["shared_intents"])) and best["composite_score"] >= 0.35):
             gov_state, gov_desc = extract_governance_state(source_art["text"])
-            status_out = "PARTIAL" if (relationship_type == "RELATED_TO" and gov_state == "PENDING") else "MATCHED"
-            evidence_out = f"Governance: PENDING — proposal under review | {best_ev}" if status_out == "PARTIAL" else best_ev
+            # Governance caps: PENDING / REQUEST / UNRESOLVED must never confirm as MATCHED
+            if gov_state in ("PENDING", "REQUEST", "UNRESOLVED"):
+                status_out = "PARTIAL"
+                evidence_out = f"Governance: {gov_state} — {gov_desc} | {best_ev}"
+            else:
+                status_out = "MATCHED"
+                evidence_out = best_ev
             conf = "High" if (best.get("is_exact_capability") or best_hybrid >= 0.60 or bool(best["shared_intents"])) and best.get("score_margin", 1.0) >= 0.08 else "Medium"
             matches_found.append({
                 "source_document": source_art["document_name"],
