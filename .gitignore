@@ -5,8 +5,21 @@ venv/
 env/
 .env
 .env.local
+.env.*.local
 
-# Python cache
+# Security & Credentials
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+credentials.json
+token.json
+secrets.json
+*.secret
+
+# Python cache & Large datasets
 __pycache__/
 *.py[cod]
 *$py.class
@@ -27,6 +40,9 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+backend/nltk_data/
+nltk_data/
+*.zip
 
 # Testing & Coverage
 .pytest_cache/
@@ -49,3 +65,4 @@ yarn-error.log*
 # Vite build output
 frontend/dist/
 frontend/node_modules/
+
