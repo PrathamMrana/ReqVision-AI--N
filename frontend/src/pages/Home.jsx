@@ -6,7 +6,8 @@ import {
   AlertTriangle, GitPullRequest, MessageSquare, FileText, CheckCircle2, 
   HelpCircle, Code, LayoutDashboard, Database, Search, Zap, Check, 
   ChevronRight, UploadCloud, ShieldCheck, Compass, Cpu, Server,
-  Radio, Play, RefreshCw, Terminal, Sliders, Shield, AlertCircle, Activity
+  Radio, Play, RefreshCw, Terminal, Sliders, Shield, AlertCircle, Activity,
+  ExternalLink, FolderGit2
 } from 'lucide-react';
 import UploadBox from '../components/UploadBox';
 
@@ -94,6 +95,46 @@ export default function Home() {
   const [perspectiveMode, setPerspectiveMode] = useState('business'); // 'business' | 'engineering'
   const [askQueryIndex, setAskQueryIndex] = useState(0);
   const [openFaq, setOpenFaq] = useState(null);
+  const [galleryTab, setGalleryTab] = useState(0);
+
+  const galleryItems = [
+    {
+      id: "dashboard",
+      title: "Executive Architecture Dashboard",
+      subtitle: "5-Pillar Software Health Score, Quantitative Coverage & Risk Radar",
+      badge: "LIVE ARCHITECTURE VIEW",
+      image: "/images/dashboard_overview.png",
+      description: "Provides high-altitude visibility into project health, multi-tier traceability completeness, automated test coverage, and architectural conflict stability in a unified cockpit.",
+      tags: ["5-Pillar Score", "Test Intelligence", "Coverage Radars", "DualPerspective OS"]
+    },
+    {
+      id: "matrix",
+      title: "Interactive Traceability Matrix",
+      subtitle: "Multi-Tier Relational Proof, Vector Similarity Scores & Forensic Evidence",
+      badge: "CANONICAL MATRIX",
+      image: "/images/traceability_matrix.png",
+      description: "Inspect the exact mathematical vector cosine score, lexical overlap, and intent alignment connecting any business requirement to code capabilities and test cases.",
+      tags: ["all-mpnet-base-v2", "768-D Vectors", "Forensic Drawers", "Strict Filters"]
+    },
+    {
+      id: "analytics",
+      title: "Requirement Drift & Scope Impact Analytics",
+      subtitle: "Detect Additions, Removals, Ambiguity Ratings & Module Risk Factors",
+      badge: "VOLATILITY RADAR",
+      image: "/images/impact_analytics.png",
+      description: "Identifies scope creep and ambiguity before code implementation begins. Classifies requirements into 15+ functional modules with automated quality scores.",
+      tags: ["Scope Drift", "Ambiguity Scoring", "Module Intelligence", "Risk Radar"]
+    },
+    {
+      id: "dossier",
+      title: "43-Page Audit Compliance Dossier",
+      subtitle: "Defense-Grade Executive PDF Report with 100% Mathematical Parity",
+      badge: "AUDIT DOSSIER",
+      image: "/images/compliance_report.png",
+      description: "Export comprehensive, audit-ready compliance documentation in one click. Contains full mathematical score composition, risk radar breakdowns, and trace evidence for ISO and SOC 2 audits.",
+      tags: ["ReportLab Engine", "ISO 26262", "DO-178C Ready", "1-Click Export"]
+    }
+  ];
 
   const scrollToDemo = () => {
     demoRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -350,6 +391,9 @@ export default function Home() {
             </a>
             <a href="#how-it-works" className="hover:text-white transition-colors flex items-center gap-1.5">
               <Compass className="w-3.5 h-3.5 text-emerald-400" /> How It Works
+            </a>
+            <a href="#gallery" className="hover:text-white transition-colors flex items-center gap-1.5">
+              <Layers className="w-3.5 h-3.5 text-sky-400" /> System Gallery
             </a>
             <Link to="/dashboard" className="hover:text-white transition-colors flex items-center gap-1.5">
               <LayoutDashboard className="w-3.5 h-3.5 text-zinc-400" /> Dashboard
@@ -1001,6 +1045,116 @@ export default function Home() {
           >
             <UploadBox />
           </motion.div>
+        </section>
+
+        {/* ── SYSTEM GALLERY & ARCHITECTURAL PROOF ─────────────────────────── */}
+        <section id="gallery" className="py-20 scroll-mt-24">
+          <div className="text-center mb-14 space-y-3">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300 text-xs font-mono font-bold tracking-widest uppercase shadow-sm">
+              <Layers className="w-3.5 h-3.5 text-sky-400" /> SYSTEM GALLERY & PROOF
+            </div>
+            <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight">
+              Production Architecture in Action
+            </h2>
+            <p className="text-zinc-400 max-w-2xl mx-auto text-base sm:text-lg">
+              Explore the core interfaces that replace manual spreadsheet RTMs with deterministic mathematical intelligence.
+            </p>
+          </div>
+
+          <div className="rounded-3xl border border-white/[0.1] bg-[#0A0D18]/95 backdrop-blur-3xl shadow-2xl p-6 sm:p-8 space-y-8">
+            {/* Gallery Tabs */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2 border-b border-zinc-800/80 pb-6">
+              {galleryItems.map((item, idx) => {
+                const isActive = galleryTab === idx;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setGalleryTab(idx)}
+                    className={`p-3.5 rounded-2xl text-left transition-all cursor-pointer font-mono text-xs border ${
+                      isActive
+                        ? 'bg-zinc-900 border-violet-500/50 text-white shadow-lg shadow-violet-950/40'
+                        : 'bg-zinc-950/60 border-zinc-800/60 text-zinc-400 hover:text-white hover:border-zinc-700'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-[10px] mb-1">
+                      <span className={isActive ? 'text-violet-400 font-bold' : 'text-zinc-500'}>
+                        VIEW 0{idx + 1}
+                      </span>
+                    </div>
+                    <div className="font-bold truncate text-white">{item.title}</div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Active Gallery Showcase */}
+            <div className="space-y-6">
+              {/* Browser Window Mockup */}
+              <div className="rounded-2xl border border-white/[0.12] bg-[#05060B] overflow-hidden shadow-2xl">
+                {/* Window Chrome Header */}
+                <div className="px-4 py-3 bg-zinc-950 border-b border-zinc-800/80 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="w-3 h-3 rounded-full bg-rose-500/80"></span>
+                    <span className="w-3 h-3 rounded-full bg-amber-500/80"></span>
+                    <span className="w-3 h-3 rounded-full bg-emerald-500/80"></span>
+                    <span className="ml-3 text-[11px] font-mono text-zinc-400 hidden sm:inline">
+                      reqvision://interface/{galleryItems[galleryTab].id}
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono font-bold text-violet-400 px-2 py-0.5 rounded bg-violet-950/60 border border-violet-800/60">
+                    {galleryItems[galleryTab].badge}
+                  </span>
+                </div>
+
+                {/* Actual Full Screenshot */}
+                <div className="relative bg-zinc-950/80 flex items-center justify-center p-2 sm:p-4 group">
+                  <img
+                    src={galleryItems[galleryTab].image}
+                    alt={galleryItems[galleryTab].title}
+                    className="w-full h-auto rounded-xl border border-zinc-800 shadow-2xl transition-transform duration-500 group-hover:scale-[1.01]"
+                  />
+                </div>
+              </div>
+
+              {/* Description & Action Bar */}
+              <div className="p-6 rounded-2xl bg-zinc-950 border border-zinc-800/80 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div className="space-y-2 max-w-2xl">
+                  <h3 className="text-xl font-bold text-white flex items-center gap-2">
+                    <span>{galleryItems[galleryTab].title}</span>
+                  </h3>
+                  <p className="text-zinc-300 text-sm leading-relaxed font-sans">
+                    {galleryItems[galleryTab].description}
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1 font-mono text-[10px]">
+                    {galleryItems[galleryTab].tags.map((t, i) => (
+                      <span key={i} className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 shrink-0">
+                  <Link
+                    to="/dashboard"
+                    className="px-5 py-2.5 bg-white text-zinc-950 hover:bg-zinc-200 rounded-xl font-mono text-xs font-bold transition-all shadow-md flex items-center gap-2"
+                  >
+                    <span>Open Dashboard</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-zinc-950" />
+                  </Link>
+                  <a
+                    href="https://github.com/PrathamMrana/ReqVision-AI--N"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-4 py-2.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-white rounded-xl font-mono text-xs font-bold transition-all flex items-center gap-2"
+                  >
+                    <Code className="w-3.5 h-3.5 text-zinc-400" />
+                    <span>GitHub Code</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
 
         {/* ── FREQUENTLY ASKED QUESTIONS ────────────────────────────────────── */}
