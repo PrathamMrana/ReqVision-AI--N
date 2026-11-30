@@ -1865,7 +1865,6 @@ export default function ProjectTraceabilityDashboard({ result }) {
                     className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 font-mono focus:outline-none focus:border-cyan-500 cursor-pointer"
                   >
                     <option value="All">All Layers</option>
-                    <option value="BRD">BRD (Business)</option>
                     <option value="SRS">SRS (System)</option>
                     <option value="FRD">FRD (Capabilities)</option>
                     <option value="USER_STORY">User Stories</option>
@@ -1875,10 +1874,9 @@ export default function ProjectTraceabilityDashboard({ result }) {
               </div>
             </div>
 
-            {/* 5-Column DAG Architecture Visualizer */}
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-4 p-6 rounded-3xl bg-[#070B14] border border-slate-800/90 min-h-[520px]">
+            {/* 4-Column DAG Architecture Visualizer */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-6 rounded-3xl bg-[#070B14] border border-slate-800/90 min-h-[520px]">
               {[
-                { name: 'BRD', title: 'Business Intent', border: 'border-l-blue-500', color: 'text-blue-400', bg: 'bg-blue-950/20' },
                 { name: 'SRS', title: 'System Architecture', border: 'border-l-sky-500', color: 'text-sky-400', bg: 'bg-sky-950/20' },
                 { name: 'FRD', title: 'Functional Capabilities', border: 'border-l-cyan-500', color: 'text-cyan-400', bg: 'bg-cyan-950/20' },
                 { name: 'USER_STORY', title: 'Operational Stories', border: 'border-l-purple-500', color: 'text-purple-400', bg: 'bg-purple-950/20' },
@@ -2021,30 +2019,13 @@ export default function ProjectTraceabilityDashboard({ result }) {
                       </div>
                     </div>
 
-                    {/* The 5 Pipeline Hops Highway with Visual Connectors */}
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+                    {/* The 4 Pipeline Hops Highway with Visual Connectors */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                       
-                      {/* Hop 1: BRD */}
-                      <div className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-2 relative group hover:border-blue-500/50 transition-colors">
-                        <div className="flex items-center justify-between text-[10px] font-mono text-blue-400 font-bold uppercase">
-                          <span>1. Business (BRD)</span>
-                          <ArrowRight className="w-3.5 h-3.5 text-slate-600 hidden md:block group-hover:text-blue-400 transition-colors" />
-                        </div>
-                        {chain.brd ? (
-                          <div onClick={() => openArtifactDrawer(chain.brd.id || chain.brd.artifact_id)} className="font-mono text-xs font-bold text-blue-300 cursor-pointer hover:underline flex items-center gap-1.5">
-                            <CheckCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                            <span className="truncate">{chain.brd.id || chain.brd.artifact_id}</span>
-                          </div>
-                        ) : (
-                          <div className="text-xs text-slate-600 font-mono italic">Unmapped</div>
-                        )}
-                        <div className="text-[10px] text-slate-400 line-clamp-1">{chain.brd?.text || 'Business requirement goal'}</div>
-                      </div>
-
-                      {/* Hop 2: SRS */}
+                      {/* Hop 1: SRS */}
                       <div className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-2 relative group hover:border-sky-500/50 transition-colors">
                         <div className="flex items-center justify-between text-[10px] font-mono text-sky-400 font-bold uppercase">
-                          <span>2. System (SRS)</span>
+                          <span>1. System (SRS)</span>
                           <ArrowRight className="w-3.5 h-3.5 text-slate-600 hidden md:block group-hover:text-sky-400 transition-colors" />
                         </div>
                         {chain.srs ? (
@@ -2058,10 +2039,10 @@ export default function ProjectTraceabilityDashboard({ result }) {
                         <div className="text-[10px] text-slate-400 line-clamp-1">{chain.srs?.text || 'System specification'}</div>
                       </div>
 
-                      {/* Hop 3: FRD */}
+                      {/* Hop 2: FRD */}
                       <div className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-2 relative group hover:border-cyan-500/50 transition-colors">
                         <div className="flex items-center justify-between text-[10px] font-mono text-cyan-400 font-bold uppercase">
-                          <span>3. Capability (FRD)</span>
+                          <span>2. Capability (FRD)</span>
                           <ArrowRight className="w-3.5 h-3.5 text-slate-600 hidden md:block group-hover:text-cyan-400 transition-colors" />
                         </div>
                         {chain.frd ? (
@@ -2077,10 +2058,10 @@ export default function ProjectTraceabilityDashboard({ result }) {
                         <div className="text-[10px] text-slate-400 line-clamp-1">{chain.frd?.text || 'Functional specification'}</div>
                       </div>
 
-                      {/* Hop 4: User Story */}
+                      {/* Hop 3: User Story */}
                       <div className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-2 relative group hover:border-purple-500/50 transition-colors">
                         <div className="flex items-center justify-between text-[10px] font-mono text-purple-400 font-bold uppercase">
-                          <span>4. User Story</span>
+                          <span>3. User Story</span>
                           <ArrowRight className="w-3.5 h-3.5 text-slate-600 hidden md:block group-hover:text-purple-400 transition-colors" />
                         </div>
                         {chain.user_story ? (
@@ -2094,10 +2075,10 @@ export default function ProjectTraceabilityDashboard({ result }) {
                         <div className="text-[10px] text-slate-400 line-clamp-1">{chain.user_story?.text || 'User story implementation'}</div>
                       </div>
 
-                      {/* Hop 5: Test Case */}
+                      {/* Hop 4: Test Case */}
                       <div className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-2 relative group hover:border-emerald-500/50 transition-colors">
                         <div className="flex items-center justify-between text-[10px] font-mono text-emerald-400 font-bold uppercase">
-                          <span>5. Verification (TC)</span>
+                          <span>4. Verification (TC)</span>
                           <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                         </div>
                         {chain.test_case ? (
@@ -2715,7 +2696,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
                 relType: changeDecisionStage?.document_type === 'MEETING_MINUTES' ? 'RELATED_TO' : 'AFFECTS',
                 artifactType: changeDecisionStage?.document_type === 'MEETING_MINUTES' ? 'MEETING_MINUTES' : 'CHANGE_REQUEST'
               }
-            ];
+            ].filter(st => st.stageKey !== 'business' || st.data);
 
             return (
               <div className="fixed inset-0 z-50 flex justify-end bg-black/80 backdrop-blur-md">
