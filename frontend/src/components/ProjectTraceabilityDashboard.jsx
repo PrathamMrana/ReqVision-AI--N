@@ -1133,19 +1133,8 @@ export default function ProjectTraceabilityDashboard({ result }) {
                 ))}
               </div>
 
-              {/* 4 Path Coverage Progress Bars */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
-                <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800/80 space-y-2 hover:border-blue-500/40 transition-colors">
-                  <div className="flex justify-between items-center text-xs font-mono">
-                    <span className="text-slate-300 font-bold flex items-center gap-1.5"><ArrowRight className="w-3.5 h-3.5 text-blue-400" /> BRD → SRS</span>
-                    <span className="text-blue-400 font-bold px-2 py-0.5 rounded-full bg-blue-950/60 border border-blue-800/40">{summary.path_coverage?.brd_to_srs_coverage || '100%'}</span>
-                  </div>
-                  <div className="w-full bg-slate-800 rounded-full h-2">
-                    <div className="bg-gradient-to-r from-blue-600 to-blue-400 h-2 rounded-full shadow-[0_0_10px_rgba(59,130,246,0.7)]" style={{ width: summary.path_coverage?.brd_to_srs_coverage?.split('%')[0] + '%' || '100%' }}></div>
-                  </div>
-                  <div className="text-[10px] text-slate-400 font-mono">Business Intent Alignment</div>
-                </div>
-
+              {/* Path Coverage Progress Bars */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
                 <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800/80 space-y-2 hover:border-cyan-500/40 transition-colors">
                   <div className="flex justify-between items-center text-xs font-mono">
                     <span className="text-slate-300 font-bold flex items-center gap-1.5"><ArrowRight className="w-3.5 h-3.5 text-cyan-400" /> SRS → FRD</span>
