@@ -985,19 +985,23 @@ export default function ProjectTraceabilityDashboard({ result }) {
               className="p-4 rounded-3xl bg-[#0B1020]/90 border border-white/[0.08] hover:border-slate-700 transition-all cursor-pointer flex flex-col justify-between"
             >
               <div className="flex items-center justify-between text-xs font-mono text-slate-400 mb-1">
-                <span className="flex items-center gap-1.5 uppercase tracking-wider text-[11px]"><ShieldAlert className={`w-3.5 h-3.5 ${topConflicts.length + topUnmapped.length > 0 ? 'text-rose-400' : 'text-emerald-400'}`} /> RISKS & GAPS</span>
+                <span className="flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
+                  <ShieldAlert className={`w-3.5 h-3.5 ${riskRadar.length > 0 ? 'text-rose-400' : 'text-emerald-400'}`} /> RISKS & GAPS
+                </span>
                 {topConflicts.length > 0 && <span className="bg-rose-500/20 text-rose-400 px-1.5 py-0.2 rounded-full text-[10px] font-bold border border-rose-500/40">!</span>}
               </div>
               <div>
-                <div className={`text-2xl sm:text-3xl font-black ${topConflicts.length + topUnmapped.length > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
-                  {topConflicts.length + topUnmapped.length}
+                <div className={`text-2xl sm:text-3xl font-black ${riskRadar.length > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                  {riskRadar.length}
                 </div>
-                <div className="text-[11px] text-slate-400 font-mono mt-0.5">{topConflicts.length} conflicts, {topUnmapped.length} gaps</div>
+                <div className="text-[11px] text-slate-400 font-mono mt-0.5">
+                  {topConflicts.length} conflicts, {testIntelligence.test_gaps?.length || (testIntelligence.total_stories_count ? Math.max(0, testIntelligence.total_stories_count - (testIntelligence.verified_stories_count || 0)) : (topUnmapped.length || 0))} test gaps
+                </div>
               </div>
               <div className="w-full bg-slate-800/80 rounded-full h-1 mt-2.5">
                 <div 
-                  className={`h-1 rounded-full ${topConflicts.length + topUnmapped.length > 0 ? 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.7)]' : 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]'}`} 
-                  style={{ width: `${topConflicts.length + topUnmapped.length > 0 ? Math.min(100, (topConflicts.length + topUnmapped.length) * 20) : 100}%` }}
+                  className={`h-1 rounded-full ${riskRadar.length > 0 ? 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.7)]' : 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]'}`} 
+                  style={{ width: `${riskRadar.length > 0 ? Math.min(100, riskRadar.length * 20) : 100}%` }}
                 ></div>
               </div>
             </div>
@@ -3929,8 +3933,8 @@ export default function ProjectTraceabilityDashboard({ result }) {
             </div>
             <div className="space-y-1">
               <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider font-mono">ACTIVE RISKS & GAPS</div>
-              <div className="text-3xl font-black text-slate-900">{topConflicts.length + topUnmapped.length}</div>
-              <div className="text-xs text-slate-600">{topConflicts.length} Contradictions / {topUnmapped.length} Gaps</div>
+              <div className="text-3xl font-black text-rose-700">{riskRadar.length}</div>
+              <div className="text-xs text-slate-600">{topConflicts.length} Contradictions / {testIntelligence.test_gaps?.length || (testIntelligence.total_stories_count ? Math.max(0, testIntelligence.total_stories_count - (testIntelligence.verified_stories_count || 0)) : (topUnmapped.length || 0))} Test Gaps</div>
             </div>
           </div>
 
