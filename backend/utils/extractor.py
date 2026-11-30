@@ -26,6 +26,10 @@ def determine_canonical_artifact_type(art_id: str, doc_type: str) -> Tuple[str, 
     norm_dt = normalize_document_type(doc_type)
     id_upper = (art_id or "").upper().strip()
     
+    # 0. If the document itself is classified as BRD, prioritize BRD classification
+    if norm_dt == "BRD" and not re.match(r'^(?:NFR|TC|TEST|QA|MOM|DEC)[-_]?\d+', id_upper):
+        return "BRD_REQUIREMENT", "BRD"
+
     # 1. Explicit ID prefix pattern matching (Semantic Layer Identity)
     if re.match(r'^NFR[-_]?\d+', id_upper):
         return "NON_FUNCTIONAL_REQUIREMENT", "SRS"
@@ -41,7 +45,7 @@ def determine_canonical_artifact_type(art_id: str, doc_type: str) -> Tuple[str, 
         return "TEST_CASE", "TEST_CASE"
     if re.match(r'^(?:CR|RFC|ECR|ECO|CHG)[-_]?\d+', id_upper):
         return "CHANGE_REQUEST", "CHANGE_REQUEST"
-    if re.match(r'^(?:BR|BUS|OBJ|BN|OPS|RQ)[-_]?\d+', id_upper):
+    if re.match(r'^(?:BRD|BR|BUS|BIZ|OBJ|BN|OPS|RQ|GOAL|PRD|BIZREQ)[-_]?\d+', id_upper):
         return "BRD_REQUIREMENT", "BRD"
     if re.match(r'^(?:FR|SRS|SYS|REQ|FN)[-_]?\d+', id_upper):
         return "FUNCTIONAL_REQUIREMENT", "SRS"
