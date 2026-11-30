@@ -1040,7 +1040,7 @@ export default function ProjectTraceabilityDashboard({ result }) {
           <div className="flex items-center gap-2 min-w-max px-1">
             {[
               { id: 'overview', label: 'Intelligence Overview & Map', count: null, icon: Compass },
-              { id: 'matrix', label: 'Smart Matrix', count: filteredMatrix.length, icon: BarChart3 },
+              { id: 'matrix', label: 'Smart Matrix', count: matrix.length, icon: BarChart3 },
               { id: 'graph', label: 'Knowledge Graph', count: graph.nodes.length, icon: Network },
               { id: 'chains', label: 'End-to-End Chains', count: chains.length, icon: Link2 },
               { id: 'impact', label: 'Change Impact', count: changeImpactSummary.active_change_impacts, icon: GitPullRequest },
@@ -1051,7 +1051,15 @@ export default function ProjectTraceabilityDashboard({ result }) {
               return (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    if (tab.id === 'matrix' && filteredMatrix.length === 0 && matrix.length > 0) {
+                      setLayerFilter('All');
+                      setStatusFilter('All');
+                      setRelFilter('All');
+                      setSearchQuery('');
+                    }
+                  }}
                   className={`flex items-center gap-2.5 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap cursor-pointer relative ${
                     isActive 
                       ? 'bg-gradient-to-r from-cyan-500/25 via-sky-500/20 to-indigo-500/25 text-cyan-300 border border-cyan-500/50 shadow-[0_0_25px_rgba(6,182,212,0.25)]' 
@@ -1100,9 +1108,8 @@ export default function ProjectTraceabilityDashboard({ result }) {
               </div>
 
               {/* Multi-tier Flow Diagram with Visual Flow Highway */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-7 gap-3 py-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3 py-2">
                 {[
-                  { layer: 'BRD', label: 'Business Goals', count: layerStats.BRD, color: 'border-blue-500/40 bg-blue-950/20 text-blue-300 hover:border-blue-400 hover:bg-blue-950/30' },
                   { layer: 'SRS', label: 'System Req.', count: layerStats.SRS, color: 'border-sky-500/40 bg-sky-950/20 text-sky-300 hover:border-sky-400 hover:bg-sky-950/30' },
                   { layer: 'FRD', label: 'Capabilities', count: layerStats.FRD, color: 'border-cyan-500/40 bg-cyan-950/20 text-cyan-300 hover:border-cyan-400 hover:bg-cyan-950/30' },
                   { layer: 'USER_STORY', label: 'User Stories', count: layerStats.USER_STORY, color: 'border-purple-500/40 bg-purple-950/20 text-purple-300 hover:border-purple-400 hover:bg-purple-950/30' },
@@ -1113,15 +1120,20 @@ export default function ProjectTraceabilityDashboard({ result }) {
                   <div 
                     key={tier.layer} 
                     onClick={() => {
-                      setLayerFilter(tier.layer);
-                      setActiveTab('matrix');
+                      if (tier.count === 0) return;
+                      if (layerFilter === tier.layer) {
+                        setLayerFilter('All');
+                      } else {
+                        setLayerFilter(tier.layer);
+                        setActiveTab('matrix');
+                      }
                     }}
                     className="relative group cursor-pointer"
                   >
                     <div className={`p-4 rounded-2xl border ${tier.color} space-y-1.5 transition-all group-hover:scale-[1.03] group-hover:shadow-[0_8px_20px_rgba(0,0,0,0.4)] shadow-sm relative overflow-hidden`}>
                       <div className="flex items-center justify-between">
                         <div className="text-[10px] font-mono font-bold uppercase tracking-wider opacity-85">{tier.layer}</div>
-                        {tIdx < 6 && <ArrowRight className="w-3.5 h-3.5 opacity-40 hidden md:block group-hover:translate-x-1 transition-transform" />}
+                        {tIdx < 5 && <ArrowRight className="w-3.5 h-3.5 opacity-40 hidden md:block group-hover:translate-x-1 transition-transform" />}
                       </div>
                       <div className="text-xs font-bold text-white truncate">{tier.label}</div>
                       <div className="text-2xl font-black text-white">{tier.count} <span className="text-[10px] text-slate-400 font-normal">items</span></div>
@@ -1324,6 +1336,23 @@ export default function ProjectTraceabilityDashboard({ result }) {
               {/* Relationship & Layer Filters */}
               <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono text-slate-400">Layer:</span>
+                  <select
+                    value={layerFilter}
+                    onChange={(e) => setLayerFilter(e.target.value)}
+                    className="px-3.5 py-2 rounded-xl bg-slate-950/90 border border-slate-800 text-xs text-slate-300 font-mono focus:outline-none focus:border-cyan-500 cursor-pointer"
+                  >
+                    <option value="All">All Layers</option>
+                    <option value="SRS">SRS (System Req)</option>
+                    <option value="FRD">FRD (Capabilities)</option>
+                    <option value="USER_STORY">User Stories</option>
+                    <option value="TEST_CASE">Test Cases</option>
+                    <option value="CHANGE_REQUEST">Change Requests</option>
+                    <option value="MEETING_MINUTES">Decisions</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-2">
                   <span className="text-xs font-mono text-slate-400">Relationship:</span>
                   <select
                     value={relFilter}
@@ -1331,13 +1360,26 @@ export default function ProjectTraceabilityDashboard({ result }) {
                     className="px-3.5 py-2 rounded-xl bg-slate-950/90 border border-slate-800 text-xs text-slate-300 font-mono focus:outline-none focus:border-cyan-500 cursor-pointer"
                   >
                     <option value="All">All Types</option>
-                    <option value="TRACEABLE_TO">TRACEABLE_TO (BRD→SRS)</option>
                     <option value="IMPLEMENTED_BY">IMPLEMENTED_BY (SRS→FRD)</option>
                     <option value="REALIZED_BY">REALIZED_BY (SRS→Story)</option>
                     <option value="VERIFIED_BY">VERIFIED_BY (Story→Test)</option>
                     <option value="AFFECTS">AFFECTS (CR→Req)</option>
                   </select>
                 </div>
+
+                {(layerFilter !== 'All' || statusFilter !== 'All' || relFilter !== 'All' || searchQuery) && (
+                  <button
+                    onClick={() => {
+                      setLayerFilter('All');
+                      setStatusFilter('All');
+                      setRelFilter('All');
+                      setSearchQuery('');
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5"
+                  >
+                    <span>✕ Clear Filters</span>
+                  </button>
+                )}
               </div>
 
             </div>
@@ -1388,8 +1430,29 @@ export default function ProjectTraceabilityDashboard({ result }) {
                   <tbody className="divide-y divide-slate-800/60 font-sans">
                     {filteredMatrix.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="py-16 text-center text-slate-500 font-mono">
-                          No traceability relationships matched the active filter criteria.
+                        <td colSpan={6} className="py-16 text-center text-slate-400 font-mono">
+                          <div className="flex flex-col items-center justify-center space-y-3 max-w-md mx-auto">
+                            <AlertCircle className="w-8 h-8 text-amber-400/80 mb-1" />
+                            <p className="text-white font-bold text-sm">No traceability relationships matched the active filter criteria.</p>
+                            <p className="text-xs text-slate-400">
+                              {layerFilter !== 'All' ? `Layer filter: "${layerFilter}". ` : ''}
+                              {statusFilter !== 'All' ? `Status filter: "${statusFilter}". ` : ''}
+                              {relFilter !== 'All' ? `Relationship: "${relFilter}". ` : ''}
+                              {searchQuery ? `Search query: "${searchQuery}". ` : ''}
+                            </p>
+                            <button
+                              onClick={() => {
+                                setLayerFilter('All');
+                                setStatusFilter('All');
+                                setRelFilter('All');
+                                setSearchQuery('');
+                              }}
+                              className="px-5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-mono text-xs font-bold transition-all shadow-lg shadow-cyan-950/40 cursor-pointer flex items-center gap-2 mt-2"
+                            >
+                              <RefreshCw className="w-3.5 h-3.5" />
+                              <span>Show All {matrix.length} Relationships</span>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ) : (
